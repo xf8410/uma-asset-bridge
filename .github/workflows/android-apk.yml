@@ -1,0 +1,76 @@
+name: android-apk
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: build debug apk
+        run: |
+          cd app
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          set +e
+          RC=1
+          for attempt in 1 2 3; do
+            gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+            RC=$?
+            tail -120 build.log
+            grep -nE "^e: |error:|FAILURE|What went wrong|Could not" build.log | head -n 100 || true
+            [ $RC -eq 0 ] && break
+            if grep -qE "Received status code 429|Could not resolve|Could not GET|Read timed out|Connection reset" build.log && [ $attempt -lt 3 ]; then
+              echo "=== attempt $attempt hit transient network error, retry ==="
+              sleep $((attempt * 20))
+              continue
+            fi
+            break
+          done
+          set -e
+          ls -lh app/build/outputs/apk/debug/ || true
+          exit $RC
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-buildlog
+          path: app/build.log
+
+      - name: prepare release apk
+        if: success()
+        run: |
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.1.apk
+          ls -lh uma-bridge-v0.1.apk
+          sha256sum uma-bridge-v0.1.apk
+
+      - uses: softprops/action-gh-release@v2
+        if: success()
+        with:
+          tag_name: app-v0.1
+          name: "Uma Bridge v0.1（Android debug APK）"
+          body: |
+            - 原生 Android（Kotlin 自绘，无 Unity / 无 WebView / 非网页版）
+            - 竖屏 / 横屏 / 不同宽高比自适应（edge-to-edge，无黑边；尊重安全区）
+            - 内置官方字体 font/dynamic01.otf（日服归档 vol 043）
+            - 主页（HUD / 角色台 / 对话 / 右侧图标 / 活动 banner / 4 圆钮 / 育成 / 底部 5 格导航）+ 編組強化 / 故事 / 競賽 / 轉蛋 页面骨架，可点击切换
+            - 下一步：把 atlas/home、footer、uianimation 等官方 UI 贴图接入自研渲染
+          files: uma-bridge-v0.1.apk
