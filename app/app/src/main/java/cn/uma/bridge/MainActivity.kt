@@ -249,7 +249,7 @@ void main() {
     private var vp3 = FloatArray(16)
 
     class SNode(var vc: Int, var ic: Int, var voff: Float, var ioff: Int, var mat: Int, var world: FloatArray)
-    class SMaterial(var tex: Int, var r: Float, var g: Float, var b: Float, var a: Float, var alpha: Boolean)
+    class SMaterial(var tex: Int, var r: Float, var g: Float, var b: Float, var a: Float, var kind: Int)
 
     private val s3VertSrc = """#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -473,7 +473,14 @@ void main() {
             val m = mats.getJSONObject(i)
             val c = m.getJSONArray("color")
             val nm = m.getString("name").lowercase()
-            sMats.add(SMaterial(m.optInt("tex", -1), c.getDouble(0).toFloat(), c.getDouble(1).toFloat(), c.getDouble(2).toFloat(), c.getDouble(3).toFloat(), nm.contains("alpha") || m.optDouble("cull", 2.0) == 0.0))
+            // kind: -1 = mirror(跳过：占位假反射)  0 = sky(先画、不写深度)  1 = opaque  2 = alpha(混合)
+            val kind = when {
+                nm.contains("mirror") -> -1
+                nm.contains("sky") -> 0
+                nm.contains("alpha") -> 2
+                else -> 1
+            }
+            sMats.add(SMaterial(m.optInt("tex", -1), c.getDouble(0).toFloat(), c.getDouble(1).toFloat(), c.getDouble(2).toFloat(), c.getDouble(3).toFloat(), kind))
         }
 
         // 顶点: 8 floats/顶点 (pos3 normal3 uv2)；索引: uint32
@@ -577,16 +584,8 @@ void main() {
             extra = 0f
         }
 
-        if (astcOk && quads.isNotEmpty()) {
-            for (q in quads) {
-                val tex = atlasTex[q.atlas] ?: continue
-                val shift = if (!landscape && q.y >= 1500f) extra else 0f
-                drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
-                    q.u0, 1f - q.v0, q.u1, 1f - q.v1,
-                    1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
-            }
-        }
-
+        // 说明：v0.5 遗留的 display_list quad 叠层（footer/header 等）坐标与 UV 映射不成立，
+        // 画出来就是错位/花屏碎片，v0.8 起先整体停用，只保留已核验的官方「育成」按钮。
         // 官方「育成」按钮（画在底栏之上）
         if (astcOk && galleries.isNotEmpty()) {
             val hg = galleries[0]
@@ -626,11 +625,6 @@ void main() {
 
     private fun drawScene() {
         if (p3 == 0 || sNodes.isEmpty()) return
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
-        GLES20.glDepthMask(true)
-        GLES20.glDisable(GLES20.GL_CULL_FACE)
-        GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glUseProgram(p3)
         GLES20.glUniform3f(u3Light, 0.35f, 0.85f, 0.4f)
         GLES20.glUniform1i(u3Tex, 0)
@@ -643,27 +637,40 @@ void main() {
         GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 32, 12)
         GLES20.glEnableVertexAttribArray(2)
         GLES20.glVertexAttribPointer(2, 2, GLES20.GL_FLOAT, false, 32, 24)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
 
-        // 不透明先画
-        drawPass(false)
-        // 半透明后画（alpha 材质）
+        // 1) 天空穹顶：最先画，关深度测试且不写深度（它是背景，且底盖与地板共面会 z-fight）
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthMask(false)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        drawPass(0)
+
+        // 2) 不透明几何：深度测试 + 写深度
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        drawPass(1)
+
+        // 3) 半透明材质：混合，不写深度
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glDepthMask(false)
-        drawPass(true)
+        drawPass(2)
         GLES20.glDepthMask(true)
+
         GLES20.glDisableVertexAttribArray(0)
         GLES20.glDisableVertexAttribArray(1)
         GLES20.glDisableVertexAttribArray(2)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
 
-    private fun drawPass(alphaPass: Boolean) {
+    private fun drawPass(kind: Int) {
         val mvp = FloatArray(16)
         for (n in sNodes) {
             val mat = if (n.mat in 0 until sMats.size) sMats[n.mat] else null
-            val isAlpha = mat != null && mat.alpha
-            if (isAlpha != alphaPass) continue
+            val k = if (mat != null) mat.kind else 1
+            if (k != kind) continue          // -1(mirror) 永远不会被画
             if (mat != null) {
                 val t = sceneTex(mat.tex)
                 GLES20.glUniform1f(u3HasTex, if (t != 0) 1f else 0f)
