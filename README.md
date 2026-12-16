@@ -76,6 +76,6 @@ Release `app-v0.1`：`uma-bridge-v0.1.apk`（debug 签名，3.7 MB）——`app/
 - 原生 Android（Kotlin 自绘，**无 Unity、无 WebView、非网页版**），minSdk 24 / targetSdk 34。
 - 竖屏 / 横屏 / 任意宽高比自适应（edge-to-edge + `WindowInsets` 安全区，无黑边；旋转不重启 Activity）。
 - 内置官方字体 `font/dynamic01.otf`（来自日服归档 vol 043，sha256 `bc8581…3782`）。
-- 主页 14 槽位（HUD / 角色台 / 对话 / 右侧图标 / banner / 4 圆钮 / 育成 / 底部 5 格导航）+ 編組強化 / 故事 / 競賽 / 轉蛋 页面骨架，底部导航可点击切换、左上 ribbon 可返回主页。
+- v0.2 起接入**官方资源**：`lobby_bg.png`（官方大厅背景）+ 4 张官方 ASTC 图集（`tx_uTex_fl_home_header00_0_C` / `tx_uTex_fl_footer_btn00_0_C` / `tx_uTex_fl_home_ribbon_specialshop_btn00_0_C` / `tx_uTex_fl_home_jukebox_btn_nice00_0_C`，GLES3 `glCompressedTexImage2D` 直读）+ `display_list.json`（1080×1920 设计坐标的 87 个官方 quad：顶栏、缎带、点歌、底部 5 键）。
+- v0.1 的自绘占位 UI 已删除。
 - 安装：APK 传到手机 → 允许「安装未知来源应用」→ 打开 `Uma Bridge`。
-- 现状：图标/角色是自绘占位（官方 UI 图集是 UnityFS 内 ASTC/ETC2 纹理，尚未解码接入）；字体已是官方资源。

@@ -58,19 +58,18 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.1.apk
-          ls -lh uma-bridge-v0.1.apk
-          sha256sum uma-bridge-v0.1.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.2.apk
+          ls -lh uma-bridge-v0.2.apk
+          sha256sum uma-bridge-v0.2.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.1
-          name: "Uma Bridge v0.1（Android debug APK）"
+          tag_name: app-v0.2
+          name: "Uma Bridge v0.2（Android debug APK）"
           body: |
-            - 原生 Android（Kotlin 自绘，无 Unity / 无 WebView / 非网页版）
-            - 竖屏 / 横屏 / 不同宽高比自适应（edge-to-edge，无黑边；尊重安全区）
-            - 内置官方字体 font/dynamic01.otf（日服归档 vol 043）
-            - 主页（HUD / 角色台 / 对话 / 右侧图标 / 活动 banner / 4 圆钮 / 育成 / 底部 5 格导航）+ 編組強化 / 故事 / 競賽 / 轉蛋 页面骨架，可点击切换
-            - 下一步：把 atlas/home、footer、uianimation 等官方 UI 贴图接入自研渲染
-          files: uma-bridge-v0.1.apk
+            - 原生 Android（Kotlin + GLES 3.0，无 Unity / 无 WebView / 非网页版）
+            - 接入官方资源：lobby_bg.png + 4 张官方 ASTC 图集（glCompressedTexImage2D 直接吃 GL_COMPRESSED_RGBA_ASTC_6x6_KHR）+ display_list.json 的 87 个 quad
+            - 竖屏：宽适配 1080，顶栏贴安全区顶、底部 5 键贴安全区底；横屏：高度适配居中 + 背景 cover
+            - 下一步：横屏 footer_landscape、更多官方图集（atlas/*）、动效（motion json）、3D 场景
+          files: uma-bridge-v0.2.apk
