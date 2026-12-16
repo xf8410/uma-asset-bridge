@@ -164,7 +164,7 @@ class MainActivity : Activity() {
             return
         }
         // 底栏 5 槽（v0.12 底部锚定：距底 190 设计像素内）
-        val by = if (!landscape) (h - botIn - y) / s else (topIn + dh * s - y) / s
+        val by = if (!landscape) (h - botIn - y) / s else (topIn + 1920f * s + extra - y) / s
         if (by >= -10f && by <= 200f) {
             val sx = (x - dx) / s
             val names = arrayOf("强化编成", "故事", "主页", "竞赛", "转蛋")
