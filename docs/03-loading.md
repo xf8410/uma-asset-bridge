@@ -1,6 +1,7 @@
 # 03 · 「资源怎么自己加载到自己需要的地方」
 
-> **目标平台：原生 Android（Kotlin + GLES/GLSurfaceView）。横屏 1920×1080 与竖屏 1080×1920 都要，随设备方向/原版 UI 切换（参考原版双方向）。**
+> **目标平台：原生 Android（Kotlin + GLES/GLSurfaceView）。**
+> **屏幕适配：一套布局规则 + 运行时按玩家手机实际方向与宽高比自动适配（横屏/竖屏/刘海挖孔/折叠屏/平板），不是写死两套 UI。**
 > **不是网页版、不是 WebView、不用 HTML/CSS 画 UI、不用 Unity。**
 > UI 是「复用官方资源」复原：`atlas/*_tex` 图集、`uianimation/flash/*` 与 `uieffect/*` 官方 UI 动效、`font/dynamic01.otf` 字体、`home/*_layout` 布局、`master.mdb` 文案。
 > HTML 只可能用来做 GM 后台的管理面板（不参与游戏画面）。
@@ -74,9 +75,23 @@ font                 ← font/dynamic01.otf
 挂载表要**逐屏、逐条**从资源里读出来：layout 文件里一般是「槽位 id → 坐标/缩放/旋转」的数组，按 id 填进 UI 树即可。
 
 ### 第 4 步：先做「一张能看的画面」
-1. 取 `home_camera_layout10001` + `home_character_layout10001` + 一个 `bg` 贴图，在原生 GLSurfaceView 里按 layout 的坐标画出背景（横屏 1920×1080 / 竖屏 1080×1920，两套视口都要过一遍） + 角色占位（先用纯色块，位置对了再换真模型/贴图；纹理直接走 `glCompressedTexImage2D` 吃官方 ASTC/ETC2，不转 PNG、不转网页）。
+1. 取 `home_camera_layout10001` + `home_character_layout10001` + 一个 `bg` 贴图，在原生 GLSurfaceView 里按「参考画布 + 自适应规则」画出背景 + 角色占位（先用纯色块，位置对了再换真模型/贴图；纹理直接走 `glCompressedTexImage2D` 吃官方 ASTC/ETC2，不转 PNG、不转网页）。
 2. 位置对了，再叠 UI：`font/dynamic01.otf` 渲染 `text_data` 的标题文案 + `atlas/*_tex` 的按钮。
 3. 最后才接 `uianimation/flash/*` 动效与 timeline（`ast_*`）——它们本质上是「时间 → 属性」的关键帧表。
+
+## 3.5 自适应（横屏/竖屏自动适配，而不是两套 UI）
+
+原则：**所有坐标都归一化到参考画布，再乘上当前视口自适应系数**；方向由系统 Rotation / `Configuration` 变化驱动，切向重新 layout 一次即可。
+
+- 参考画布：竖屏基准 1080×1920（9:16），横屏基准 1920×1080（16:9）。方向切换 = 基准互换 + 重算，不重写布局。
+- 锚点 + 百分比：每个 UI 槽位记 `anchor`（9 宫格锚点）+ `归一化矩形`（相对参考画布的 x/y/w/h，0–1），而不是绝对像素。渲染时 `rect = anchorMap(viewport) + normalized * scale`。
+- 视口缩放：`scale = min(vw/refW, vh/refH)`（cover）或按轴分别缩放（stretch），按元素类型选：背景/场景用 cover 铺满，UI 容器用锚点贴边（顶栏贴顶、底部导航贴底、侧栏贴左右）。
+- 安全区：`WindowInsets` 的 status bar / nav bar / cutout 作为 padding 加进锚点偏移，挖孔屏不挡按钮。
+- 极端比例：20:9 / 21:9 长屏 → 上下/左右留白由背景延伸或纯色填充；4:3 平板 → 等比缩放居中 + 额外空间给背景；折叠屏展开 → 按当帧宽高比重新 layout。
+- 字体与最小触控：字号按 `scale` 缩放但设最小可读值；触控热区 ≥ 48dp（按 density，不是像素）。
+- 原版专属：如果某界面官方只做单方向（或竖屏有专门的资源），才在该界面上加「方向特例」，其余一律走同一套自适应规则。
+
+测试矩阵（同一套布局跑一遍）：1080×1920（9:16）、1080×2400（20:9）、1920×1080、2400×1080、4:3 平板、带挖孔的 2400×1080，以及旋转过程中的重新 layout。
 
 ## 4. 各分类建议的加载目标（按优先级）
 
