@@ -58,20 +58,21 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.5.apk
-          ls -lh uma-bridge-v0.5.apk
-          sha256sum uma-bridge-v0.5.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.6.apk
+          ls -lh uma-bridge-v0.6.apk
+          sha256sum uma-bridge-v0.6.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.5
-          name: "Uma Bridge v0.5（Android debug APK）"
+          tag_name: app-v0.6
+          name: "Uma Bridge v0.6（Android debug APK）"
           body: |
-            - 原生 Android（Kotlin + GLES 3.0，无 Unity / 无 WebView / 非网页版）
-            - 布局改用日服官方 APK（jp.co.cygames.umamusume 2.33.5，仓库 anthro-racehorse-game 根目录）里 Unity 序列化数据中的官方 RectTransform 坐标：
-              · MyPageHomeTopUI.TrainingButtonTweenRoot anchor(0.5,0) pos(278,330) size(464,324) → TrainingButtonRoot 442×240，中心 x=818、距底 330（1080×1920 设计坐标 x 597..1039, y 1470..1710），bottom-anchored，画在底栏之上
-              · Footer 预制体 5 槽：CharacterRoot -426 / StoryRoot -246 / MyPageRoot 0（主頁居中）/ RaceRoot +246 / GachaRoot +426（中心 x=114/294/540/786/966），底栏 5 个 tab 按官方槽位重排（此前按顺序从最左排，主頁被挤到最左）
-            - 触摸区同步官方槽位：umamusume(<204) / story(<384) / 主頁(<696) / race(<876) / gacha(其余)；育成按钮触摸区 y 1440..1730
-            - 其余沿用 v0.4：官方 KV 底图、官方大厅叠层、官方图集浏览（7 组 1041 sprites）
-          files: uma-bridge-v0.5.apk
+            - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
+            - 登录画面与主页拆成两屏：登录 = 官方 KV（assets/ui/home_kv.jpg）+ TAP TO START，点屏才进主页
+            - 主页背景改为官方 home10001 3D 大厅（官方 UnityFS 资产离线烘焙 Mesh/Transform/Material/Texture2D → 自研 GLES3 管线：VBO/IBO + 深度缓冲 + 卡通光照 + 官方 ETC2 贴图解码 PNG）
+              · 来源 bundle：pfb_env_home10001_main000_000 / mid000_000 / sky000_000 + 材质 bundle + tex_env_home10001_*（全部官方 CDN 解密）
+              · 30 个节点 / 36,608 顶点 / 87,708 索引 / 8 材质 / 5 贴图
+            - 主页叠层沿用官方 UGUI 图集 quad + 官方「育成」按钮（官方 RectTransform 坐标）
+            - 移除 v0.5 的「官方图集浏览」页面（不再是 UI 查看器）
+          files: uma-bridge-v0.6.apk

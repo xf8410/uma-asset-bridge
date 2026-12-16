@@ -3,7 +3,6 @@ package cn.uma.bridge
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
@@ -11,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -25,24 +23,22 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
 
 /**
- * Uma Bridge v0.3 — 原生 Android（Kotlin + GLES 3.0，无 WebView / 无 Unity / 非网页版）。
+ * Uma Bridge v0.6 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
- *  - 主页：官方大厅 UI 叠加层（display_list 87 quad，官方 ASTC 6×6 图集）
- *          + 官方「育成」按钮（home 图集 utx_btn_traning_00 / utx_eff_btn_traning_00）
- *  - 官方图集浏览器：7 组官方 UI 图集（4×4 ASTC，共 1041 个 sprite）
- *      编组强化 / 竞赛 / 故事 / 转蛋 / 主页 / 公共 / 大厅通用
- *    点底部官方导航栏切换（home→主页，其余 4 槽→对应图集）；左右点屏翻 sprite；
- *    点顶部标题条循环切换全部 7 组图集；主页点「育成」→ 主页图集。
+ *  - 登录画面（独立一屏）：官方 KV（assets/ui/home_kv.jpg），点屏进入主页
+ *  - 主页：官方 home10001 3D 大厅（自研 UnityFS 资产离线烘焙：Mesh/Transform/Material/Texture2D
+ *          → 自研 GLES3 管线渲染）+ 官方 UGUI 叠层（display_list quads，官方 ASTC 图集）
+ *          + 官方「育成」按钮（官方 RectTransform 坐标）
  */
 class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: UiRenderer
-    private lateinit var topBar: TextView
-    private lateinit var botBar: TextView
+    private lateinit var hint: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +55,7 @@ class MainActivity : Activity() {
 
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(3)
+        glView.setEGLConfigChooser(8, 8, 8, 8, 24, 8)
         glView.preserveEGLContextOnPause = true
         renderer = UiRenderer(this, glView)
         glView.setRenderer(renderer)
@@ -69,71 +66,32 @@ class MainActivity : Activity() {
             } else true
         }
 
-        topBar = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            setBackgroundColor(0xDD0B1322.toInt())
-            textSize = 15f
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(36, 28, 36, 28)
-            visibility = View.GONE
-            setOnClickListener {
-                if (renderer.page == 1 && renderer.galleries.isNotEmpty()) {
-                    renderer.galleryIdx = (renderer.galleryIdx + 1) % renderer.galleries.size
-                    renderer.spriteIdx = 0
-                    refreshBars()
-                }
-            }
-        }
-        botBar = TextView(this).apply {
-            setTextColor(0xFFD6E4FF.toInt())
-            setBackgroundColor(0xDD0B1322.toInt())
-            textSize = 13f
+        hint = TextView(this).apply {
+            text = "TAP TO START"
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 22f
             gravity = Gravity.CENTER
-            setPadding(24, 18, 24, 18)
-            visibility = View.GONE
+            letterSpacing = 0.25f
+            setShadowLayer(6f, 0f, 2f, 0xCC000000.toInt())
         }
 
         val root = FrameLayout(this)
         root.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        root.addView(topBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        val blp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        root.addView(botBar, blp)
+        root.addView(hint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = (resources.displayMetrics.density * 96).toInt()
+        })
 
-        topBar.setOnApplyWindowInsetsListener { v, ins ->
+        hint.setOnApplyWindowInsetsListener { v, ins ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(36, i.top + 28, 36, 28)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(36, ins.systemWindowInsetTop + 28, 36, 28)
-            }
-            ins
-        }
-        botBar.setOnApplyWindowInsetsListener { v, ins ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(24, 18, 24, 18)
-                _navInset = i.bottom
-            } else {
-                @Suppress("DEPRECATION")
-                _navInset = ins.systemWindowInsetBottom
+                (v.layoutParams as FrameLayout.LayoutParams).bottomMargin = i.bottom + (resources.displayMetrics.density * 96).toInt()
+                v.requestLayout()
             }
             ins
         }
 
         setContentView(root)
-
-        root.post {
-            val lp = botBar.layoutParams as FrameLayout.LayoutParams
-            val barH = (glView.height * 0.135f).toInt() + _navInset + 12
-            lp.bottomMargin = barH
-            botBar.layoutParams = lp
-        }
-
-        Toast.makeText(this, "点底部官方导航栏切换官方图集；主页点「育成」看主页图集", Toast.LENGTH_LONG).show()
     }
-
-    private var _navInset = 0
 
     override fun onResume() {
         super.onResume()
@@ -160,11 +118,18 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 点击分发：官方底栏 5 槽（主頁/編組/競賽/故事/轉蛋）→ 切换页面；图集页左右点屏翻页。 */
     private fun onTap(x: Float, y: Float) {
         val w = glView.width.toFloat()
         val h = glView.height.toFloat()
         if (w <= 1f || h <= 1f) return
+
+        // 登录画面（独立一屏）→ 点一下进入主页
+        if (renderer.screen == 0) {
+            renderer.screen = 1
+            runOnUiThread { hint.visibility = android.view.View.GONE }
+            return
+        }
+
         val ins = insets()
         val topIn = ins.first.toFloat()
         val botIn = ins.second.toFloat()
@@ -184,76 +149,14 @@ class MainActivity : Activity() {
         val desX = (x - dx) / s
         val desY = (y - topIn - extra) / s
 
-        // 官方底栏（bottom-anchored）—— 槽位来自日服 APK 2.33.5 官方 Footer 预制体：
-        // CharacterRoot -426 / StoryRoot -246 / MyPageRoot 0 / RaceRoot +246 / GachaRoot +426（中心 x=540）
+        // 官方「育成」按钮（日服 2.33.5 MyPageHomeTopUI.TrainingButtonRoot 442×240 → x 597..1039, y 1470..1710）
+        if (desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f) {
+            Toast.makeText(this, "育成（下一步接入）", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // 底栏 5 槽
         if (desX >= 0f && desX <= 1080f && desY >= 1640f && desY <= 1945f) {
-            when {
-                desX < 204f -> { // umamusume（編組）
-                    val gi = renderer.galleryIndexById("teambuilding")
-                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
-                }
-                desX < 384f -> { // story
-                    val gi = renderer.galleryIndexById("story")
-                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
-                }
-                desX < 696f -> { renderer.page = 0; refreshBars() } // MyPageRoot（主頁，居中）
-                desX < 876f -> { // race
-                    val gi = renderer.galleryIndexById("race")
-                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
-                }
-                else -> { // gacha
-                    val gi = renderer.galleryIndexById("gacha")
-                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
-                }
-            }
-            return
-        }
-
-        if (renderer.page == 0) {
-            // 官方「育成」按钮：日服 APK 2.33.5 MyPageHomeTopUI.TrainingButtonTweenRoot anchor(0.5,0) pos(278,330) size(464,324)
-            // → TrainingButtonRoot 442×240，中心 x=818、距底 330（1080×1920 设计坐标 x 597..1039, y 1470..1710）
-            if (desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f) {
-                val gi = renderer.galleryIndexById("home")
-                if (gi >= 0) {
-                    renderer.page = 1
-                    renderer.galleryIdx = gi
-                    renderer.spriteIdx = 0
-                    refreshBars()
-                }
-            }
-            return
-        }
-
-        // 图集页：左 38% 上一个，其余下一个（循环）
-        val g = renderer.galleries.getOrNull(renderer.galleryIdx) ?: return
-        if (g.sprites.isEmpty()) return
-        if (x < w * 0.38f) {
-            renderer.spriteIdx = (renderer.spriteIdx - 1 + g.sprites.size) % g.sprites.size
-        } else {
-            renderer.spriteIdx = (renderer.spriteIdx + 1) % g.sprites.size
-        }
-        refreshBars()
-    }
-
-    fun refreshBars() {
-        runOnUiThread {
-            if (renderer.page == 0) {
-                topBar.visibility = View.GONE
-                botBar.visibility = View.GONE
-                return@runOnUiThread
-            }
-            val g = renderer.galleries.getOrNull(renderer.galleryIdx)
-            if (g == null || g.sprites.isEmpty()) {
-                topBar.visibility = View.GONE
-                botBar.visibility = View.GONE
-                return@runOnUiThread
-            }
-            if (renderer.spriteIdx >= g.sprites.size) renderer.spriteIdx = 0
-            topBar.visibility = View.VISIBLE
-            botBar.visibility = View.VISIBLE
-            topBar.text = "官方图集 · ${g.title}   ${renderer.spriteIdx + 1}/${g.sprites.size}   ▸ 点这里切换图集"
-            val sp = g.sprites[renderer.spriteIdx]
-            botBar.text = "${sp.name}   ${sp.w.toInt()}×${sp.h.toInt()}   ◂ 点屏翻页"
+            Toast.makeText(this, "v0.6 先还原官方主页（大厅 3D + 官方 UGUI）；下面页面逐步接", Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -277,24 +180,22 @@ class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView
 
     private val assets = host.assets
 
+    // ---------- 2D (UI / 标题) ----------
     private var program = 0
     private var uProjLoc = -1
     private var uTexLoc = -1
     private var vbo = 0
 
-    private var bgTex = 0
+    private var bgTex = 0          // 登录/标题：官方 KV
     private var dw = 1080f
     private var dh = 1920f
     private val atlasTex = HashMap<String, Int>()
     private val quads = ArrayList<UiQuad>()
     private var astcOk = true
 
-    // 官方图集库（v0.3）
     val galleries = ArrayList<Gallery>()
     private val galleryTex = HashMap<String, Int>()
-    var page = 0            // 0 = 主页（官方叠层），1 = 官方图集浏览
-    var galleryIdx = 0
-    var spriteIdx = 0
+    var screen = 0                 // 0 = 登录画面（独立一屏），1 = 主页
 
     private var vw = 1
     private var vh = 1
@@ -327,8 +228,63 @@ void main() {
 }
 """
 
+    // ---------- 3D（官方 home10001 大厅，自研 GLES3 管线） ----------
+    private var p3 = 0
+    private var u3Mvp = -1
+    private var u3Model = -1
+    private var u3Tex = -1
+    private var u3Color = -1
+    private var u3Light = -1
+    private var u3HasTex = -1
+
+    private var sVertBuf = 0
+    private var sIdxBuf = 0
+    private var sVerts: FloatArray = FloatArray(0)
+    private var sIdx: IntArray = IntArray(0)
+    private var sNodes: ArrayList<SNode> = ArrayList()
+    private var sMats: ArrayList<SMaterial> = ArrayList()
+    private var sTexPaths: ArrayList<String> = ArrayList()
+    private var sTexIds: IntArray = IntArray(0)
+    private var vp3 = FloatArray(16)
+
+    class SNode(var vc: Int, var ic: Int, var voff: Float, var ioff: Int, var mat: Int, var world: FloatArray)
+    class SMaterial(var tex: Int, var r: Float, var g: Float, var b: Float, var a: Float, var alpha: Boolean)
+
+    private val s3VertSrc = """#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNrm;
+layout(location = 2) in vec2 aUv;
+uniform mat4 uMVP;
+uniform mat4 uModel;
+out vec3 vN;
+out vec2 vUv;
+void main() {
+    vUv = aUv;
+    vN = mat3(uModel) * aNrm;
+    gl_Position = uMVP * vec4(aPos, 1.0);
+}
+"""
+
+    private val s3FragSrc = """#version 300 es
+precision mediump float;
+uniform sampler2D uTex;
+uniform vec4 uColor;
+uniform float uHasTex;
+uniform vec3 uLight;
+in vec3 vN;
+in vec2 vUv;
+out vec4 oColor;
+void main() {
+    vec4 t = uHasTex > 0.5 ? texture(uTex, vUv) : vec4(1.0);
+    vec3 n = normalize(vN);
+    float d = max(dot(n, normalize(uLight)), 0.0);
+    float l = 0.78 + 0.22 * d;
+    oColor = vec4(t.rgb * uColor.rgb * l, t.a * uColor.a);
+}
+"""
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.045f, 0.065f, 0.11f, 1f)
+        GLES20.glClearColor(0.78f, 0.86f, 0.96f, 1f)
         val exts = GLES20.glGetString(GLES20.GL_EXTENSIONS) ?: ""
         val ver = GLES20.glGetString(GLES20.GL_VERSION) ?: ""
         astcOk = exts.contains("GL_KHR_texture_compression_astc_ldr") ||
@@ -337,14 +293,19 @@ void main() {
         atlasTex.clear()
         galleryTex.clear()
         initProgram()
+        initSceneProgram()
         loadContent()
-        host.runOnUiThread { host.refreshBars() }
+        loadScene()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         vw = width
         vh = height
         GLES20.glViewport(0, 0, width, height)
+        // 相机：站在大厅内 (0,3,-8) 看向 (0,4,20)，FOV 45°，竖屏 1080×1920 取景
+        val projM = perspective(45.0, vw.toDouble() / vh.toDouble(), 0.1, 1200.0)
+        val viewM = lookAt(0.0, 3.0, -8.0, 0.0, 4.0, 20.0, 0.0, 1.0, 0.0)
+        vp3 = mul4(projM, viewM)
     }
 
     private fun compile(type: Int, src: String): Int {
@@ -381,6 +342,27 @@ void main() {
         vbo = b[0]
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 128, null, GLES20.GL_DYNAMIC_DRAW)
+    }
+
+    private fun initSceneProgram() {
+        val vs = compile(GLES20.GL_VERTEX_SHADER, s3VertSrc)
+        val fs = compile(GLES20.GL_FRAGMENT_SHADER, s3FragSrc)
+        val p = GLES20.glCreateProgram()
+        GLES20.glAttachShader(p, vs)
+        GLES20.glAttachShader(p, fs)
+        GLES20.glLinkProgram(p)
+        val ok = IntArray(1)
+        GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) throw RuntimeException("scene program link failed: " + GLES20.glGetProgramInfoLog(p))
+        GLES20.glDeleteShader(vs)
+        GLES20.glDeleteShader(fs)
+        p3 = p
+        u3Mvp = GLES20.glGetUniformLocation(p, "uMVP")
+        u3Model = GLES20.glGetUniformLocation(p, "uModel")
+        u3Tex = GLES20.glGetUniformLocation(p, "uTex")
+        u3Color = GLES20.glGetUniformLocation(p, "uColor")
+        u3Light = GLES20.glGetUniformLocation(p, "uLight")
+        u3HasTex = GLES20.glGetUniformLocation(p, "uHasTex")
     }
 
     private fun loadPng(path: String): Int {
@@ -420,8 +402,7 @@ void main() {
         dw = root.optDouble("width", 1080.0).toFloat()
         dh = root.optDouble("height", 1920.0).toFloat()
 
-        val bgName = root.optString("background", "lobby_bg.png")
-        bgTex = loadPng("ui/$bgName")
+        bgTex = loadPng("ui/home_kv.jpg")
 
         if (astcOk) {
             val atl = root.optJSONObject("atlases")
@@ -431,7 +412,6 @@ void main() {
                     val file = o.getString("file")
                     val w = o.getInt("width")
                     val h = o.getInt("height")
-                    // v0.2 的 4 张官方图集均为 ASTC 6×6（0x93B2）
                     atlasTex[key] = loadAstc("ui/$file", w, h, 0x93B2)
                 }
             }
@@ -454,7 +434,7 @@ void main() {
             )
         }
 
-        // 官方图集库：ui/gallery/index.json（7 组官方 UI 图集，4×4 ASTC）
+        // 官方主页图集（育成按钮）—— 供叠层使用
         galleries.clear()
         try {
             val gt = assets.open("ui/gallery/index.json").use { String(it.readBytes(), Charsets.UTF_8) }
@@ -462,33 +442,170 @@ void main() {
             val garr = groot.getJSONArray("galleries")
             for (i in 0 until garr.length()) {
                 val o = garr.getJSONObject(i)
+                if (o.getString("id") != "home") continue
                 val spArr = o.getJSONArray("sprites")
                 val list = ArrayList<GSprite>(spArr.length())
                 for (j in 0 until spArr.length()) {
                     val s = spArr.getJSONObject(j)
-                    list.add(
-                        GSprite(
-                            s.getString("n"),
-                            s.getDouble("x").toFloat(), s.getDouble("y").toFloat(),
-                            s.getDouble("w").toFloat(), s.getDouble("h").toFloat()
-                        )
-                    )
+                    list.add(GSprite(s.getString("n"), s.getDouble("x").toFloat(), s.getDouble("y").toFloat(), s.getDouble("w").toFloat(), s.getDouble("h").toFloat()))
                 }
-                galleries.add(
-                    Gallery(
-                        o.getString("id"), o.getString("title"), o.getString("file"),
-                        o.getInt("w"), o.getInt("h"), o.optInt("block", 4), list
-                    )
-                )
+                galleries.add(Gallery(o.getString("id"), o.getString("title"), o.getString("file"), o.getInt("w"), o.getInt("h"), o.optInt("block", 4), list))
             }
         } catch (e: Exception) {
             galleries.clear()
         }
     }
 
-    fun galleryIndexById(id: String): Int {
-        for (i in 0 until galleries.size) if (galleries[i].id == id) return i
-        return -1
+    private fun loadScene() {
+        val txt = assets.open("ui/scene3d/scene.json").use { String(it.readBytes(), Charsets.UTF_8) }
+        val root = JSONObject(txt)
+        val meshes = root.getJSONArray("meshes")
+        val nodes = root.getJSONArray("nodes")
+        val mats = root.getJSONArray("materials")
+        val texs = root.getJSONArray("textures")
+
+        sTexPaths.clear(); sTexIds = IntArray(texs.length()) { -1 }
+        for (i in 0 until texs.length()) sTexPaths.add("ui/scene3d/" + texs.getJSONObject(i).getString("png"))
+
+        sMats.clear()
+        for (i in 0 until mats.length()) {
+            val m = mats.getJSONObject(i)
+            val c = m.getJSONArray("color")
+            val nm = m.getString("name").lowercase()
+            sMats.add(SMaterial(m.optInt("tex", -1), c.getDouble(0).toFloat(), c.getDouble(1).toFloat(), c.getDouble(2).toFloat(), c.getDouble(3).toFloat(), nm.contains("alpha") || m.optDouble("cull", 2.0) == 0.0))
+        }
+
+        // 顶点: 8 floats/顶点 (pos3 normal3 uv2)；索引: uint32
+        val vb = assets.open("ui/scene3d/verts.bin").use { it.readBytes() }
+        val ib = assets.open("ui/scene3d/idx.bin").use { it.readBytes() }
+        sVerts = ByteBuffer.wrap(vb).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().let { fb ->
+            FloatArray(fb.remaining()).also { fb.get(it) }
+        }
+        sIdx = ByteBuffer.wrap(ib).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().let { ibf ->
+            IntArray(ibf.remaining()).also { ibf.get(it) }
+        }
+
+        sNodes.clear()
+        val mVC = IntArray(meshes.length()); val mIC = IntArray(meshes.length()); val mVO = FloatArray(meshes.length()); val mIO = IntArray(meshes.length())
+        for (i in 0 until meshes.length()) {
+            val m = meshes.getJSONObject(i)
+            mVC[i] = m.getInt("vc"); mIC[i] = m.getInt("ic"); mVO[i] = m.getDouble("voff").toFloat(); mIO[i] = m.getInt("ioff")
+        }
+        for (i in 0 until nodes.length()) {
+            val n = nodes.getJSONObject(i)
+            val mi = n.getInt("mesh")
+            val mm = n.getJSONArray("mats")
+            val mat = if (mm.length() > 0) mm.getInt(0) else -1
+            val wa = n.getJSONArray("world")
+            val w = FloatArray(16) { wa.getDouble(it).toFloat() }
+            sNodes.add(SNode(mVC[mi], mIC[mi], mVO[mi], mIO[mi], mat, w))
+        }
+
+        val b = IntArray(2)
+        GLES20.glGenBuffers(2, b, 0)
+        sVertBuf = b[0]; sIdxBuf = b[1]
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, sVertBuf)
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, sVerts.size * 4, ByteBuffer.allocateDirect(sVerts.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { it.put(sVerts); it.position(0) }, GLES20.GL_STATIC_DRAW)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, sIdxBuf)
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, sIdx.size * 4, ByteBuffer.allocateDirect(sIdx.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().also { it.put(sIdx); it.position(0) }, GLES20.GL_STATIC_DRAW)
+    }
+
+    private fun sceneTex(i: Int): Int {
+        if (i < 0 || i >= sTexIds.size) return 0
+        if (sTexIds[i] < 0) sTexIds[i] = loadPng(sTexPaths[i])
+        return sTexIds[i]
+    }
+
+    private fun safeInsets(): Pair<Int, Int> {
+        val ins = view.rootWindowInsets ?: return Pair(0, 0)
+        return if (Build.VERSION.SDK_INT >= 30) {
+            val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            Pair(i.top, i.bottom)
+        } else {
+            @Suppress("DEPRECATION")
+            Pair(ins.systemWindowInsetTop, ins.systemWindowInsetBottom)
+        }
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glDepthMask(true)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        if (program == 0) return
+
+        if (screen == 0) {
+            // ===== 登录画面（独立一屏）：官方 KV =====
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glUseProgram(program)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+            setProjection(vw.toFloat(), vh.toFloat())
+            val w = vw.toFloat(); val h = vh.toFloat()
+            val bgS = max(w / dw, h / dh)
+            drawQuad(bgTex, (w - dw * bgS) * 0.5f, (h - dh * bgS) * 0.5f, dw * bgS, dh * bgS, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+            return
+        }
+
+        // ===== 主页：官方 3D 大厅（自研 GLES3 管线） =====
+        drawScene()
+
+        // ===== 官方 UGUI 叠层 =====
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glUseProgram(program)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+
+        val w = vw.toFloat()
+        val h = vh.toFloat()
+        setProjection(w, h)
+
+        val landscape = w > h
+        val ins = safeInsets()
+        val top = ins.first.toFloat()
+        val bot = ins.second.toFloat()
+        val s: Float
+        val dx: Float
+        val extra: Float
+        if (!landscape) {
+            s = w / dw
+            dx = 0f
+            extra = max(0f, h - bot - top - 1934f * s)
+        } else {
+            s = (h - top - bot) / dh
+            dx = (w - dw * s) * 0.5f
+            extra = 0f
+        }
+
+        if (astcOk && quads.isNotEmpty()) {
+            for (q in quads) {
+                val tex = atlasTex[q.atlas] ?: continue
+                val shift = if (!landscape && q.y >= 1500f) extra else 0f
+                drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
+                    q.u0, 1f - q.v0, q.u1, 1f - q.v1,
+                    1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
+            }
+        }
+
+        // 官方「育成」按钮（画在底栏之上）
+        if (astcOk && galleries.isNotEmpty()) {
+            val hg = galleries[0]
+            val htex = galleryTexture(hg)
+            if (htex != 0) {
+                val shift = if (!landscape) extra else 0f
+                val glow = findSprite(hg, "utx_eff_btn_traning_00")
+                val main = findSprite(hg, "utx_btn_traning_00")
+                if (glow != null) {
+                    drawQuad(htex, dx + 580f * s, top + 1458f * s + shift, 476f * s, 264f * s,
+                        glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
+                        1f, 1f, 1f, 1f, 0f)
+                }
+                if (main != null) {
+                    drawQuad(htex, dx + 597f * s, top + 1470f * s + shift, 442f * s, 240f * s,
+                        main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
+                        1f, 1f, 1f, 1f, 0f)
+                }
+            }
+        }
     }
 
     private fun galleryTexture(g: Gallery): Int {
@@ -506,143 +623,59 @@ void main() {
         return null
     }
 
-    private fun safeInsets(): Pair<Int, Int> {
-        val ins = view.rootWindowInsets ?: return Pair(0, 0)
-        return if (Build.VERSION.SDK_INT >= 30) {
-            val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            Pair(i.top, i.bottom)
-        } else {
-            @Suppress("DEPRECATION")
-            Pair(ins.systemWindowInsetTop, ins.systemWindowInsetBottom)
-        }
-    }
-
-    override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        if (program == 0) return
-        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    private fun drawScene() {
+        if (p3 == 0 || sNodes.isEmpty()) return
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+        GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(p3)
+        GLES20.glUniform3f(u3Light, 0.35f, 0.85f, 0.4f)
+        GLES20.glUniform1i(u3Tex, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, sVertBuf)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, sIdxBuf)
+        GLES20.glEnableVertexAttribArray(0)
+        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 32, 0)
+        GLES20.glEnableVertexAttribArray(1)
+        GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 32, 12)
+        GLES20.glEnableVertexAttribArray(2)
+        GLES20.glVertexAttribPointer(2, 2, GLES20.GL_FLOAT, false, 32, 24)
+
+        // 不透明先画
+        drawPass(false)
+        // 半透明后画（alpha 材质）
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        GLES20.glUseProgram(program)
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+        GLES20.glDepthMask(false)
+        drawPass(true)
+        GLES20.glDepthMask(true)
+        GLES20.glDisableVertexAttribArray(0)
+        GLES20.glDisableVertexAttribArray(1)
+        GLES20.glDisableVertexAttribArray(2)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
 
-        val w = vw.toFloat()
-        val h = vh.toFloat()
-        setProjection(w, h)
-
-        val landscape = w > h
-        val ins = safeInsets()
-        val top = ins.first.toFloat()
-        val bot = ins.second.toFloat()
-
-        if (page == 0) {
-            // ===== 主页：官方大厅 =====
-            val bgS = max(w / dw, h / dh)
-            drawQuad(bgTex, (w - dw * bgS) * 0.5f, (h - dh * bgS) * 0.5f, dw * bgS, dh * bgS,
-                0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
-
-            val s: Float
-            val dx: Float
-            val extra: Float
-            if (!landscape) {
-                s = w / dw
-                dx = 0f
-                extra = max(0f, h - bot - top - 1934f * s)
+    private fun drawPass(alphaPass: Boolean) {
+        val mvp = FloatArray(16)
+        for (n in sNodes) {
+            val mat = if (n.mat in 0 until sMats.size) sMats[n.mat] else null
+            val isAlpha = mat != null && mat.alpha
+            if (isAlpha != alphaPass) continue
+            if (mat != null) {
+                val t = sceneTex(mat.tex)
+                GLES20.glUniform1f(u3HasTex, if (t != 0) 1f else 0f)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t)
+                GLES20.glUniform4f(u3Color, mat.r, mat.g, mat.b, mat.a)
             } else {
-                s = (h - top - bot) / dh
-                dx = (w - dw * s) * 0.5f
-                extra = 0f
+                GLES20.glUniform1f(u3HasTex, 0f)
+                GLES20.glUniform4f(u3Color, 0.62f, 0.56f, 0.5f, 1f)
             }
-
-            // 官方 UI 叠加层（display_list.json）
-            //  - rot 单位是「度」→ 转弧度
-            //  - 原始 ASTC 上传后 v=0 在纹理底部（Unity 约定），而 display_list 的 uv 是左上原点 → v 取 1-v
-            //  - y≥1500 的底栏层跟屏幕底部对齐（bottom-anchored）：高屏时整体下移 extra
-            if (astcOk && quads.isNotEmpty()) {
-                for (q in quads) {
-                    val tex = atlasTex[q.atlas] ?: continue
-                    val shift = if (!landscape && q.y >= 1500f) extra else 0f
-                    drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
-                        q.u0, 1f - q.v0, q.u1, 1f - q.v1,
-                        1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
-                }
-            }
-
-            // 官方「育成」按钮（画在底栏之上）—— 日服 APK 2.33.5 MyPageHomeTopUI：
-            //   TrainingButtonTweenRoot anchor(0.5,0) pos(278,330) size(464,324)
-            //   TrainingButtonRoot anchor(0.5,0.5) size(442,240) → 设计坐标中心 (818,1590)，x 597..1039，y 1470..1710（bottom-anchored）
-            //   美术：home 图集 utx_eff_btn_traning_00（外发光 476×264）+ utx_btn_traning_00（按钮本体 442×240）
-            if (astcOk) {
-                val hi = galleryIndexById("home")
-                if (hi >= 0) {
-                    val hg = galleries[hi]
-                    val htex = galleryTexture(hg)
-                    if (htex != 0) {
-                        val shift = if (!landscape) extra else 0f
-                        val glow = findSprite(hg, "utx_eff_btn_traning_00")
-                        val main = findSprite(hg, "utx_btn_traning_00")
-                        if (glow != null) {
-                            drawQuad(htex, dx + 580f * s, top + 1458f * s + shift, 476f * s, 264f * s,
-                                glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
-                                1f, 1f, 1f, 1f, 0f)
-                        }
-                        if (main != null) {
-                            drawQuad(htex, dx + 597f * s, top + 1470f * s + shift, 442f * s, 240f * s,
-                                main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
-                                1f, 1f, 1f, 1f, 0f)
-                        }
-                    }
-                }
-            }
-        } else {
-            // ===== 官方图集浏览 =====
-            val s: Float
-            val dx: Float
-            val extra: Float
-            if (!landscape) {
-                s = w / dw
-                dx = 0f
-                extra = max(0f, h - bot - top - 1934f * s)
-            } else {
-                s = (h - top - bot) / dh
-                dx = (w - dw * s) * 0.5f
-                extra = 0f
-            }
-
-            val g = galleries.getOrNull(galleryIdx)
-            if (g != null && g.sprites.isNotEmpty()) {
-                if (spriteIdx >= g.sprites.size) spriteIdx = 0
-                val tex = galleryTexture(g)
-                if (tex != 0) {
-                    val sp = g.sprites[spriteIdx]
-                    val contentTop = top + (if (!landscape) 0.135f * h else 0.03f * h)
-                    val contentBottom = h - bot - 300f * s - (if (!landscape) 0.05f * h else 0f)
-                    val maxH = max(1f, contentBottom - contentTop)
-                    val maxW = w * 0.86f
-                    var sc = min(maxW / sp.w, maxH / sp.h)
-                    sc = min(sc, 2.4f * max(1f, w / 1080f))
-                    val sw = sp.w * sc
-                    val sh = sp.h * sc
-                    val left = (w - sw) * 0.5f
-                    val topY = contentTop + (maxH - sh) * 0.5f
-                    drawQuad(tex, left, topY, sw, sh,
-                        sp.x / g.w, 1f - sp.y / g.h, (sp.x + sp.w) / g.w, 1f - (sp.y + sp.h) / g.h,
-                        1f, 1f, 1f, 1f, 0f)
-                }
-            }
-
-            // 图集页底部仍画官方导航栏（footer 那组 quad）
-            if (astcOk && quads.isNotEmpty()) {
-                for (q in quads) {
-                    if (q.y < 1500f) continue
-                    val tex = atlasTex[q.atlas] ?: continue
-                    val shift = if (!landscape) extra else 0f
-                    drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
-                        q.u0, 1f - q.v0, q.u1, 1f - q.v1,
-                        1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
-                }
-            }
+            mul4into(mvp, vp3, n.world)
+            GLES20.glUniformMatrix4fv(u3Mvp, 1, false, mvp, 0)
+            GLES20.glUniformMatrix4fv(u3Model, 1, false, n.world, 0)
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, n.ic, GLES20.GL_UNSIGNED_INT, (n.ioff * 4).toLong())
         }
     }
 
@@ -691,5 +724,50 @@ void main() {
 
     private fun putV(x: Float, y: Float, u: Float, v: Float, r: Float, g: Float, b: Float, a: Float) {
         vbuf.put(x).put(y).put(u).put(v).put(r).put(g).put(b).put(a)
+    }
+
+    // ---------- 矩阵（列主序 16 float） ----------
+    private fun mul4(a: FloatArray, b: FloatArray): FloatArray {
+        val c = FloatArray(16)
+        mul4into(c, a, b)
+        return c
+    }
+
+    private fun mul4into(c: FloatArray, a: FloatArray, b: FloatArray) {
+        for (i in 0..3) {
+            for (j in 0..3) {
+                var s = 0f
+                for (k in 0..3) s += a[k * 4 + j] * b[i * 4 + k]
+                c[i * 4 + j] = s
+            }
+        }
+    }
+
+    private fun perspective(fovyDeg: Double, aspect: Double, near: Double, far: Double): FloatArray {
+        val f = 1.0 / tan(Math.toRadians(fovyDeg) / 2.0)
+        val m = FloatArray(16)
+        m[0] = (f / aspect).toFloat()
+        m[5] = f.toFloat()
+        m[10] = ((far + near) / (near - far)).toFloat()
+        m[11] = -1f
+        m[14] = ((2 * far * near) / (near - far)).toFloat()
+        return m
+    }
+
+    private fun lookAt(ex: Double, ey: Double, ez: Double, cx: Double, cy: Double, cz: Double, ux: Double, uy: Double, uz: Double): FloatArray {
+        var fx = cx - ex; var fy = cy - ey; var fz = cz - ez
+        val fl = sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl
+        var sx = fy * uz - fz * uy; var sy = fz * ux - fx * uz; var sz = fx * uy - fy * ux
+        val sl = sqrt(sx * sx + sy * sy + sz * sz); sx /= sl; sy /= sl; sz /= sl
+        val ux2 = sy * fz - sz * fy; val uy2 = sz * fx - sx * fz; val uz2 = sx * fy - sy * fx
+        val m = FloatArray(16)
+        m[0] = sx.toFloat(); m[1] = ux2.toFloat(); m[2] = (-fx).toFloat(); m[3] = 0f
+        m[4] = sy.toFloat(); m[5] = uy2.toFloat(); m[6] = (-fy).toFloat(); m[7] = 0f
+        m[8] = sz.toFloat(); m[9] = uz2.toFloat(); m[10] = (-fz).toFloat(); m[11] = 0f
+        m[12] = (-(sx * ex + sy * ey + sz * ez)).toFloat()
+        m[13] = (-(ux2 * ex + uy2 * ey + uz2 * ez)).toFloat()
+        m[14] = (fx * ex + fy * ey + fz * ez).toFloat()
+        m[15] = 1f
+        return m
     }
 }
