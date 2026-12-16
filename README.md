@@ -3,7 +3,7 @@
 把 `xf8410/uma-android-assets-01..15` 的 75 卷 Android 全量归档（41 类 / **377,077 条 / 59.889 GiB**）拼成自研客户端能直接吃的资源层，并给出「本地 CDN 镜像 → 加载挂载 → GM 后台」的最小可运行实现。
 
 > 只做资源侧；不改官方客户端、不注入。
-> **客户端方向：原生 Android（Kotlin + GLES，横屏 1920×1080），复用官方资源复原类似原版的 UI。不是网页版、不用 WebView/HTML 画 UI、不用 Unity。**
+> **客户端方向：原生 Android（Kotlin + GLES，横屏 1920×1080 与竖屏 1080×1920 都支持），复用官方资源复原类似原版的 UI。不是网页版、不用 WebView/HTML 画 UI、不用 Unity。**
 > 本仓目前**不含任何游戏 UI 代码**：`mirror-server.mjs` / `gm-server.mjs` 是本地开发用的 HTTP 服务（Node），不参与游戏画面；HTML 最多用于 GM 管理面板。
 
 ## 它解决什么

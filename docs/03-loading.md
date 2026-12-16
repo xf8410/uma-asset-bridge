@@ -1,6 +1,6 @@
 # 03 · 「资源怎么自己加载到自己需要的地方」
 
-> **目标平台：原生 Android（Kotlin + GLES/GLSurfaceView，横屏 1920×1080，与手机版原版一致）。**
+> **目标平台：原生 Android（Kotlin + GLES/GLSurfaceView）。横屏 1920×1080 与竖屏 1080×1920 都要，随设备方向/原版 UI 切换（参考原版双方向）。**
 > **不是网页版、不是 WebView、不用 HTML/CSS 画 UI、不用 Unity。**
 > UI 是「复用官方资源」复原：`atlas/*_tex` 图集、`uianimation/flash/*` 与 `uieffect/*` 官方 UI 动效、`font/dynamic01.otf` 字体、`home/*_layout` 布局、`master.mdb` 文案。
 > HTML 只可能用来做 GM 后台的管理面板（不参与游戏画面）。
@@ -74,7 +74,7 @@ font                 ← font/dynamic01.otf
 挂载表要**逐屏、逐条**从资源里读出来：layout 文件里一般是「槽位 id → 坐标/缩放/旋转」的数组，按 id 填进 UI 树即可。
 
 ### 第 4 步：先做「一张能看的画面」
-1. 取 `home_camera_layout10001` + `home_character_layout10001` + 一个 `bg` 贴图，在手机横屏 1920×1080 的原生 GLSurfaceView 里按 layout 的坐标画出背景 + 角色占位（先用纯色块，位置对了再换真模型/贴图；纹理直接走 `glCompressedTexImage2D` 吃官方 ASTC/ETC2，不转 PNG、不转网页）。
+1. 取 `home_camera_layout10001` + `home_character_layout10001` + 一个 `bg` 贴图，在原生 GLSurfaceView 里按 layout 的坐标画出背景（横屏 1920×1080 / 竖屏 1080×1920，两套视口都要过一遍） + 角色占位（先用纯色块，位置对了再换真模型/贴图；纹理直接走 `glCompressedTexImage2D` 吃官方 ASTC/ETC2，不转 PNG、不转网页）。
 2. 位置对了，再叠 UI：`font/dynamic01.otf` 渲染 `text_data` 的标题文案 + `atlas/*_tex` 的按钮。
 3. 最后才接 `uianimation/flash/*` 动效与 timeline（`ast_*`）——它们本质上是「时间 → 属性」的关键帧表。
 
