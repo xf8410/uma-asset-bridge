@@ -284,7 +284,7 @@ in vec3 vN;
 in vec2 vUv;
 out vec4 oColor;
 void main() {
-    vec4 t = uHasTex > 0.5 ? texture(uTex, vUv) : vec4(1.0);
+    vec4 t = uHasTex > 0.5 ? texture(uTex, vec2(vUv.x, 1.0 - vUv.y)) : vec4(1.0);
     vec3 n = normalize(vN);
     float d = max(dot(n, normalize(uLight)), 0.0);
     float l = 0.78 + 0.22 * d;
