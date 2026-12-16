@@ -58,22 +58,20 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.8.apk
-          ls -lh uma-bridge-v0.8.apk
-          sha256sum uma-bridge-v0.8.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.9.apk
+          ls -lh uma-bridge-v0.9.apk
+          sha256sum uma-bridge-v0.9.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.8
-          name: "Uma Bridge v0.8（Android debug APK）"
+          tag_name: app-v0.9
+          name: "Uma Bridge v0.9（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - 登录画面与主页分两屏：登录 = 官方 KV + TAP TO START，点屏进主页
-            - **修复 v0.6/v0.7 大厅"稀巴烂"的根因**：烘焙时各 mesh 索引是局部索引(0..vc-1)，但运行时上传的是合并后的单个 VBO，
-              导致每个 mesh 都在引用 mesh0 的顶点 → 全部错位成右侧碎片。现已在 idx.bin 把索引重排为全局顶点索引（max=36607），
-              并用桌面 GLES 逐帧复刻验证：官方 home10001 拱窗大厅正常呈现（天空穹顶/拱形大窗/地板/楼梯/窗外操场）
-            - 渲染顺序修正：天空穹顶先画且不写深度（避免与地板共面 z-fight）；不透明→深度写入；alpha 材质→混合不写深度
-            - 停用 v0.5 遗留的 display_list quad 叠层（其坐标/UV 映射不成立，是花屏与黑块来源），仅保留已核验的官方「育成」按钮
-            - 固定签名不变（keystore/uma.jks）：从 v0.7 起可直接覆盖安装
-          files: uma-bridge-v0.8.apk
+            - v0.9 相对 v0.8 的改动：
+              · 修正地板贴图：地板用的 lm00 材质原来错绑到 base01 贴图（条纹花屏），改绑官方 main000_000_base00（2048²）→ 现在是正常的木/砖拼花+中央徽章地板
+              · 相机拉远放宽：眼 (0,6,-4.8) → 看 (0,4.6,43)，FOV 57°（原 52°/贴得太近，楼梯占画面太大；现在二层楼梯只在两侧露边，更接近官方主页构图）
+            - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
+            - 固定签名（keystore/uma.jks）：可直接覆盖安装
+          files: uma-bridge-v0.9.apk
