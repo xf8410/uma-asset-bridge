@@ -58,18 +58,19 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.2.apk
-          ls -lh uma-bridge-v0.2.apk
-          sha256sum uma-bridge-v0.2.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.3.apk
+          ls -lh uma-bridge-v0.3.apk
+          sha256sum uma-bridge-v0.3.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.2
-          name: "Uma Bridge v0.2（Android debug APK）"
+          tag_name: app-v0.3
+          name: "Uma Bridge v0.3（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，无 Unity / 无 WebView / 非网页版）
-            - 接入官方资源：lobby_bg.png + 4 张官方 ASTC 图集（glCompressedTexImage2D 直接吃 GL_COMPRESSED_RGBA_ASTC_6x6_KHR）+ display_list.json 的 87 个 quad
-            - 竖屏：宽适配 1080，顶栏贴安全区顶、底部 5 键贴安全区底；横屏：高度适配居中 + 背景 cover
-            - 下一步：横屏 footer_landscape、更多官方图集（atlas/*）、动效（motion json）、3D 场景
-          files: uma-bridge-v0.2.apk
+            - 主页：官方大厅叠层修复（rot 按「度」转弧度 + ASTC 顶点 v 翻转 + x 偏移修正）+ 官方「育成」按钮（home 图集 utx_btn_traning_00 / utx_eff_btn_traning_00）
+            - 新增「官方图集」浏览：7 组官方 UI 图集（4×4 ASTC：编组强化 55 / 竞赛 176 / 故事 61 / 转蛋 86 / 主页 90 / 公共 542 / 大厅通用 31 = 1041 个官方 sprite）
+            - 点底部官方导航栏切换页面；图集页左右点屏翻 sprite；点顶部标题条循环切换 7 组图集；主页点「育成」→ 主页图集
+            - 下一步：横屏 footer_landscape、更多官方卷（outgame banner / race logo / gacha banner）、动效（motion json）、3D 场景
+          files: uma-bridge-v0.3.apk

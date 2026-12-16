@@ -3,13 +3,20 @@ package cn.uma.bridge
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -18,10 +25,24 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
+/**
+ * Uma Bridge v0.3 — 原生 Android（Kotlin + GLES 3.0，无 WebView / 无 Unity / 非网页版）。
+ *
+ *  - 主页：官方大厅 UI 叠加层（display_list 87 quad，官方 ASTC 6×6 图集）
+ *          + 官方「育成」按钮（home 图集 utx_btn_traning_00 / utx_eff_btn_traning_00）
+ *  - 官方图集浏览器：7 组官方 UI 图集（4×4 ASTC，共 1041 个 sprite）
+ *      编组强化 / 竞赛 / 故事 / 转蛋 / 主页 / 公共 / 大厅通用
+ *    点底部官方导航栏切换（home→主页，其余 4 槽→对应图集）；左右点屏翻 sprite；
+ *    点顶部标题条循环切换全部 7 组图集；主页点「育成」→ 主页图集。
+ */
 class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
+    private lateinit var renderer: UiRenderer
+    private lateinit var topBar: TextView
+    private lateinit var botBar: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,9 +60,80 @@ class MainActivity : Activity() {
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(3)
         glView.preserveEGLContextOnPause = true
-        glView.setRenderer(UiRenderer(this, glView))
-        setContentView(glView)
+        renderer = UiRenderer(this, glView)
+        glView.setRenderer(renderer)
+        glView.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                onTap(ev.x, ev.y)
+                true
+            } else true
+        }
+
+        topBar = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0xDD0B1322.toInt())
+            textSize = 15f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(36, 28, 36, 28)
+            visibility = View.GONE
+            setOnClickListener {
+                if (renderer.page == 1 && renderer.galleries.isNotEmpty()) {
+                    renderer.galleryIdx = (renderer.galleryIdx + 1) % renderer.galleries.size
+                    renderer.spriteIdx = 0
+                    refreshBars()
+                }
+            }
+        }
+        botBar = TextView(this).apply {
+            setTextColor(0xFFD6E4FF.toInt())
+            setBackgroundColor(0xDD0B1322.toInt())
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(24, 18, 24, 18)
+            visibility = View.GONE
+        }
+
+        val root = FrameLayout(this)
+        root.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(topBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        val blp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        root.addView(botBar, blp)
+
+        topBar.setOnApplyWindowInsetsListener { v, ins ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(36, i.top + 28, 36, 28)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(36, ins.systemWindowInsetTop + 28, 36, 28)
+            }
+            ins
+        }
+        botBar.setOnApplyWindowInsetsListener { v, ins ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(24, 18, 24, 18)
+                _navInset = i.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                _navInset = ins.systemWindowInsetBottom
+            }
+            ins
+        }
+
+        setContentView(root)
+
+        root.post {
+            val lp = botBar.layoutParams as FrameLayout.LayoutParams
+            val barH = (glView.height * 0.135f).toInt() + _navInset + 12
+            lp.bottomMargin = barH
+            botBar.layoutParams = lp
+        }
+
+        Toast.makeText(this, "点底部官方导航栏切换官方图集；主页点「育成」看主页图集", Toast.LENGTH_LONG).show()
     }
+
+    private var _navInset = 0
 
     override fun onResume() {
         super.onResume()
@@ -56,25 +148,133 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
     }
+
+    private fun insets(): Pair<Int, Int> {
+        val ins = glView.rootWindowInsets ?: return Pair(0, 0)
+        return if (Build.VERSION.SDK_INT >= 30) {
+            val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            Pair(i.top, i.bottom)
+        } else {
+            @Suppress("DEPRECATION")
+            Pair(ins.systemWindowInsetTop, ins.systemWindowInsetBottom)
+        }
+    }
+
+    /** 点击分发：官方底栏 5 槽（主頁/編組/競賽/故事/轉蛋）→ 切换页面；图集页左右点屏翻页。 */
+    private fun onTap(x: Float, y: Float) {
+        val w = glView.width.toFloat()
+        val h = glView.height.toFloat()
+        if (w <= 1f || h <= 1f) return
+        val ins = insets()
+        val topIn = ins.first.toFloat()
+        val botIn = ins.second.toFloat()
+        val landscape = w > h
+        val s: Float
+        val dx: Float
+        val extra: Float
+        if (!landscape) {
+            s = w / 1080f
+            dx = 0f
+            extra = max(0f, h - botIn - topIn - 1934f * s)
+        } else {
+            s = (h - topIn - botIn) / 1920f
+            dx = (w - 1080f * s) * 0.5f
+            extra = 0f
+        }
+        val desX = (x - dx) / s
+        val desY = (y - topIn - extra) / s
+
+        // 官方底栏（bottom-anchored）
+        if (desX >= 0f && desX <= 1080f && desY >= 1770f && desY <= 1945f) {
+            val slot: Int = when {
+                desX < 336f -> 0
+                desX < 516f -> 1
+                desX < 696f -> 2
+                desX < 876f -> 3
+                else -> 4
+            }
+            if (slot == 0) {
+                renderer.page = 0
+                refreshBars()
+            } else {
+                val id = listOf("teambuilding", "race", "story", "gacha")[slot - 1]
+                val gi = renderer.galleryIndexById(id)
+                if (gi >= 0) {
+                    renderer.page = 1
+                    renderer.galleryIdx = gi
+                    renderer.spriteIdx = 0
+                    refreshBars()
+                }
+            }
+            return
+        }
+
+        if (renderer.page == 0) {
+            // 官方「育成」按钮（bottom-anchored，设计坐标 622..1064 × 1560..1800，含外发光边）
+            if (desX >= 600f && desX <= 1080f && desY >= 1540f && desY <= 1820f) {
+                val gi = renderer.galleryIndexById("home")
+                if (gi >= 0) {
+                    renderer.page = 1
+                    renderer.galleryIdx = gi
+                    renderer.spriteIdx = 0
+                    refreshBars()
+                }
+            }
+            return
+        }
+
+        // 图集页：左 38% 上一个，其余下一个（循环）
+        val g = renderer.galleries.getOrNull(renderer.galleryIdx) ?: return
+        if (g.sprites.isEmpty()) return
+        if (x < w * 0.38f) {
+            renderer.spriteIdx = (renderer.spriteIdx - 1 + g.sprites.size) % g.sprites.size
+        } else {
+            renderer.spriteIdx = (renderer.spriteIdx + 1) % g.sprites.size
+        }
+        refreshBars()
+    }
+
+    fun refreshBars() {
+        runOnUiThread {
+            if (renderer.page == 0) {
+                topBar.visibility = View.GONE
+                botBar.visibility = View.GONE
+                return@runOnUiThread
+            }
+            val g = renderer.galleries.getOrNull(renderer.galleryIdx)
+            if (g == null || g.sprites.isEmpty()) {
+                topBar.visibility = View.GONE
+                botBar.visibility = View.GONE
+                return@runOnUiThread
+            }
+            if (renderer.spriteIdx >= g.sprites.size) renderer.spriteIdx = 0
+            topBar.visibility = View.VISIBLE
+            botBar.visibility = View.VISIBLE
+            topBar.text = "官方图集 · ${g.title}   ${renderer.spriteIdx + 1}/${g.sprites.size}   ▸ 点这里切换图集"
+            val sp = g.sprites[renderer.spriteIdx]
+            botBar.text = "${sp.name}   ${sp.w.toInt()}×${sp.h.toInt()}   ◂ 点屏翻页"
+        }
+    }
 }
 
-private data class UiQuad(
+data class UiQuad(
     val atlas: String,
     val u0: Float, val v0: Float, val u1: Float, val v1: Float,
     val x: Float, val y: Float, val w: Float, val h: Float,
     val alpha: Float, val rot: Float
 )
 
-/**
- * 官方 UI 叠加层（原生 GLES，无 WebView）：
- *  assets/ui/display_list.json（1080×1920 设计坐标）里的 quads → 直接采样官方 ASTC 图集；
- *  背景 = 官方 lobby_bg.png。
- *  竖屏：宽适配 1080，顶栏贴安全区顶，底部按钮贴安全区底。
- *  横屏：整体按高度适配居中，背景 cover 铺满（横屏专属官方图集后续再接入）。
- */
-private class UiRenderer(private val activity: Activity, private val view: GLSurfaceView) : GLSurfaceView.Renderer {
+data class GSprite(val name: String, val x: Float, val y: Float, val w: Float, val h: Float)
 
-    private val assets = activity.assets
+class Gallery(
+    val id: String, val title: String, val file: String,
+    val w: Int, val h: Int, val block: Int,
+    val sprites: ArrayList<GSprite>
+)
+
+class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView) : GLSurfaceView.Renderer {
+
+    private val assets = host.assets
 
     private var program = 0
     private var uProjLoc = -1
@@ -87,6 +287,13 @@ private class UiRenderer(private val activity: Activity, private val view: GLSur
     private val atlasTex = HashMap<String, Int>()
     private val quads = ArrayList<UiQuad>()
     private var astcOk = true
+
+    // 官方图集库（v0.3）
+    val galleries = ArrayList<Gallery>()
+    private val galleryTex = HashMap<String, Int>()
+    var page = 0            // 0 = 主页（官方叠层），1 = 官方图集浏览
+    var galleryIdx = 0
+    var spriteIdx = 0
 
     private var vw = 1
     private var vh = 1
@@ -120,14 +327,17 @@ void main() {
 """
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.06f, 0.07f, 0.10f, 1f)
+        GLES20.glClearColor(0.045f, 0.065f, 0.11f, 1f)
         val exts = GLES20.glGetString(GLES20.GL_EXTENSIONS) ?: ""
         val ver = GLES20.glGetString(GLES20.GL_VERSION) ?: ""
         astcOk = exts.contains("GL_KHR_texture_compression_astc_ldr") ||
             exts.contains("GL_OES_texture_compression_astc") ||
             ver.startsWith("OpenGL ES 3.2")
+        atlasTex.clear()
+        galleryTex.clear()
         initProgram()
         loadContent()
+        host.runOnUiThread { host.refreshBars() }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -186,8 +396,8 @@ void main() {
         return t[0]
     }
 
-    /** 官方 .astc = 裸 ASTC 6×6 block 数据（无文件头），直接 glCompressedTexImage2D 上传。 */
-    private fun loadAstc(path: String, w: Int, h: Int): Int {
+    /** 官方 .astc = 裸 ASTC block 数据（无文件头），直接 glCompressedTexImage2D 上传。 */
+    private fun loadAstc(path: String, w: Int, h: Int, glFormat: Int): Int {
         val bytes = assets.open(path).use { it.readBytes() }
         val bb = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
         bb.put(bytes)
@@ -199,8 +409,7 @@ void main() {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        val GL_COMPRESSED_RGBA_ASTC_6x6_KHR = 0x93B2
-        GLES20.glCompressedTexImage2D(GLES20.GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_ASTC_6x6_KHR, w, h, 0, bytes.size, bb)
+        GLES20.glCompressedTexImage2D(GLES20.GL_TEXTURE_2D, 0, glFormat, w, h, 0, bytes.size, bb)
         return t[0]
     }
 
@@ -213,7 +422,6 @@ void main() {
         val bgName = root.optString("background", "lobby_bg.png")
         bgTex = loadPng("ui/$bgName")
 
-        atlasTex.clear()
         if (astcOk) {
             val atl = root.optJSONObject("atlases")
             if (atl != null) {
@@ -222,7 +430,8 @@ void main() {
                     val file = o.getString("file")
                     val w = o.getInt("width")
                     val h = o.getInt("height")
-                    atlasTex[key] = loadAstc("ui/$file", w, h)
+                    // v0.2 的 4 张官方图集均为 ASTC 6×6（0x93B2）
+                    atlasTex[key] = loadAstc("ui/$file", w, h, 0x93B2)
                 }
             }
         }
@@ -243,6 +452,57 @@ void main() {
                 )
             )
         }
+
+        // 官方图集库：ui/gallery/index.json（7 组官方 UI 图集，4×4 ASTC）
+        galleries.clear()
+        try {
+            val gt = assets.open("ui/gallery/index.json").use { String(it.readBytes(), Charsets.UTF_8) }
+            val groot = JSONObject(gt)
+            val garr = groot.getJSONArray("galleries")
+            for (i in 0 until garr.length()) {
+                val o = garr.getJSONObject(i)
+                val spArr = o.getJSONArray("sprites")
+                val list = ArrayList<GSprite>(spArr.length())
+                for (j in 0 until spArr.length()) {
+                    val s = spArr.getJSONObject(j)
+                    list.add(
+                        GSprite(
+                            s.getString("n"),
+                            s.getDouble("x").toFloat(), s.getDouble("y").toFloat(),
+                            s.getDouble("w").toFloat(), s.getDouble("h").toFloat()
+                        )
+                    )
+                }
+                galleries.add(
+                    Gallery(
+                        o.getString("id"), o.getString("title"), o.getString("file"),
+                        o.getInt("w"), o.getInt("h"), o.optInt("block", 4), list
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            galleries.clear()
+        }
+    }
+
+    fun galleryIndexById(id: String): Int {
+        for (i in 0 until galleries.size) if (galleries[i].id == id) return i
+        return -1
+    }
+
+    private fun galleryTexture(g: Gallery): Int {
+        val cached = galleryTex[g.id]
+        if (cached != null) return cached
+        if (!astcOk) return 0
+        val fmt = if (g.block == 4) 0x93B0 else 0x93B2
+        val t = loadAstc("ui/${g.file}", g.w, g.h, fmt)
+        galleryTex[g.id] = t
+        return t
+    }
+
+    private fun findSprite(g: Gallery, name: String): GSprite? {
+        for (sp in g.sprites) if (sp.name == name) return sp
+        return null
     }
 
     private fun safeInsets(): Pair<Int, Int> {
@@ -270,34 +530,111 @@ void main() {
         val h = vh.toFloat()
         setProjection(w, h)
 
-        // background: cover
-        val bgS = max(w / dw, h / dh)
-        drawQuad(bgTex, (w - dw * bgS) * 0.5f, (h - dh * bgS) * 0.5f, dw * bgS, dh * bgS,
-            0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+        val landscape = w > h
+        val ins = safeInsets()
+        val top = ins.first.toFloat()
+        val bot = ins.second.toFloat()
 
-        // official UI overlay
-        if (astcOk && quads.isNotEmpty()) {
-            val landscape = w > h
-            val ins = safeInsets()
-            val top = ins.first.toFloat()
-            val bot = ins.second.toFloat()
+        if (page == 0) {
+            // ===== 主页：官方大厅 =====
+            val bgS = max(w / dw, h / dh)
+            drawQuad(bgTex, (w - dw * bgS) * 0.5f, (h - dh * bgS) * 0.5f, dw * bgS, dh * bgS,
+                0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+
+            val s: Float
+            val dx: Float
+            val extra: Float
             if (!landscape) {
-                val s = w / dw
-                val bottomAnchor = 1934f
-                val extra = max(0f, h - bot - top - bottomAnchor * s)
-                for (q in quads) {
-                    val tex = atlasTex[q.atlas] ?: continue
-                    val shift = if (q.y + q.h * 0.5f > 1650f) extra else 0f
-                    drawQuad(tex, top + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
-                        q.u0, q.v0, q.u1, q.v1, 1f, 1f, 1f, q.alpha, q.rot)
-                }
+                s = w / dw
+                dx = 0f
+                extra = max(0f, h - bot - top - 1934f * s)
             } else {
-                val s = (h - top - bot) / dh
-                val dx = (w - dw * s) * 0.5f
+                s = (h - top - bot) / dh
+                dx = (w - dw * s) * 0.5f
+                extra = 0f
+            }
+
+            // 官方「育成」按钮：home 图集 utx_eff_btn_traning_00（外发光）+ utx_btn_traning_00（按钮本体）
+            if (astcOk) {
+                val hi = galleryIndexById("home")
+                if (hi >= 0) {
+                    val hg = galleries[hi]
+                    val htex = galleryTexture(hg)
+                    if (htex != 0) {
+                        val glow = findSprite(hg, "utx_eff_btn_traning_00")
+                        val main = findSprite(hg, "utx_btn_traning_00")
+                        if (glow != null) {
+                            drawQuad(htex, dx + 605f * s, top + extra + 1548f * s, 476f * s, 264f * s,
+                                glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
+                                1f, 1f, 1f, 1f, 0f)
+                        }
+                        if (main != null) {
+                            drawQuad(htex, dx + 622f * s, top + extra + 1560f * s, 442f * s, 240f * s,
+                                main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
+                                1f, 1f, 1f, 1f, 0f)
+                        }
+                    }
+                }
+            }
+
+            // 官方 UI 叠加层（display_list.json）
+            //  - rot 单位是「度」→ 转弧度
+            //  - 原始 ASTC 上传后 v=0 在纹理底部（Unity 约定），而 display_list 的 uv 是左上原点 → v 取 1-v
+            if (astcOk && quads.isNotEmpty()) {
                 for (q in quads) {
                     val tex = atlasTex[q.atlas] ?: continue
-                    drawQuad(tex, dx + q.x * s, top + q.y * s, q.w * s, q.h * s,
-                        q.u0, q.v0, q.u1, q.v1, 1f, 1f, 1f, q.alpha, q.rot)
+                    val shift = if (!landscape && q.y + q.h * 0.5f > 1650f) extra else 0f
+                    drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
+                        q.u0, 1f - q.v0, q.u1, 1f - q.v1,
+                        1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
+                }
+            }
+        } else {
+            // ===== 官方图集浏览 =====
+            val s: Float
+            val dx: Float
+            val extra: Float
+            if (!landscape) {
+                s = w / dw
+                dx = 0f
+                extra = max(0f, h - bot - top - 1934f * s)
+            } else {
+                s = (h - top - bot) / dh
+                dx = (w - dw * s) * 0.5f
+                extra = 0f
+            }
+
+            val g = galleries.getOrNull(galleryIdx)
+            if (g != null && g.sprites.isNotEmpty()) {
+                if (spriteIdx >= g.sprites.size) spriteIdx = 0
+                val tex = galleryTexture(g)
+                if (tex != 0) {
+                    val sp = g.sprites[spriteIdx]
+                    val contentTop = top + (if (!landscape) 0.135f * h else 0.03f * h)
+                    val contentBottom = h - bot - 300f * s - (if (!landscape) 0.05f * h else 0f)
+                    val maxH = max(1f, contentBottom - contentTop)
+                    val maxW = w * 0.86f
+                    var sc = min(maxW / sp.w, maxH / sp.h)
+                    sc = min(sc, 2.4f * max(1f, w / 1080f))
+                    val sw = sp.w * sc
+                    val sh = sp.h * sc
+                    val left = (w - sw) * 0.5f
+                    val topY = contentTop + (maxH - sh) * 0.5f
+                    drawQuad(tex, left, topY, sw, sh,
+                        sp.x / g.w, 1f - sp.y / g.h, (sp.x + sp.w) / g.w, 1f - (sp.y + sp.h) / g.h,
+                        1f, 1f, 1f, 1f, 0f)
+                }
+            }
+
+            // 图集页底部仍画官方导航栏（footer 那组 quad）
+            if (astcOk && quads.isNotEmpty()) {
+                for (q in quads) {
+                    if (q.y + q.h * 0.5f <= 1650f) continue
+                    val tex = atlasTex[q.atlas] ?: continue
+                    val shift = if (!landscape) extra else 0f
+                    drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
+                        q.u0, 1f - q.v0, q.u1, 1f - q.v1,
+                        1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
                 }
             }
         }
@@ -317,15 +654,15 @@ void main() {
     private fun drawQuad(
         tex: Int, x: Float, y: Float, w: Float, h: Float,
         u0: Float, v0: Float, u1: Float, v1: Float,
-        r: Float, g: Float, b: Float, a: Float, rot: Float
+        r: Float, g: Float, b: Float, a: Float, rotRad: Float
     ) {
         if (tex == 0) return
         val cx = x + w * 0.5f
         val cy = y + h * 0.5f
         val hw = w * 0.5f
         val hh = h * 0.5f
-        val cs = cos(rot.toDouble()).toFloat()
-        val sn = sin(rot.toDouble()).toFloat()
+        val cs = cos(rotRad.toDouble()).toFloat()
+        val sn = sin(rotRad.toDouble()).toFloat()
         vbuf.clear()
         putV(cx + (-hw) * cs - (-hh) * sn, cy + (-hw) * sn + (-hh) * cs, u0, v0, r, g, b, a)
         putV(cx + (hw) * cs - (-hh) * sn, cy + (hw) * sn + (-hh) * cs, u1, v0, r, g, b, a)
