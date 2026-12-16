@@ -68,3 +68,14 @@ samples/              manifest 样例
 - 官方 CDN 锁日区（本地直连 403），下载只能走 GitHub Actions；本仓只做「已归档数据」的搬运与组装，不再抓 CDN。
 - 归档里**没有** category manifest 本身（只有资源 + 逻辑名 + 大小 + sha256）；需要 AB 解密 key（RawAsset.key）时，要另取 official manifest（`prd-storage-*/dl/resources/Manifest/...`，同样要 Actions）。
 - `cs` 不是解密 key；`cs` 是 manifest 的 checksum 字段，别混淆。
+
+## Android 客户端（可下载）
+
+Release `app-v0.1`：`uma-bridge-v0.1.apk`（debug 签名，3.7 MB）——`app/` 源码由 `.github/workflows/android-apk.yml` 构建。
+
+- 原生 Android（Kotlin 自绘，**无 Unity、无 WebView、非网页版**），minSdk 24 / targetSdk 34。
+- 竖屏 / 横屏 / 任意宽高比自适应（edge-to-edge + `WindowInsets` 安全区，无黑边；旋转不重启 Activity）。
+- 内置官方字体 `font/dynamic01.otf`（来自日服归档 vol 043，sha256 `bc8581…3782`）。
+- 主页 14 槽位（HUD / 角色台 / 对话 / 右侧图标 / banner / 4 圆钮 / 育成 / 底部 5 格导航）+ 編組強化 / 故事 / 競賽 / 轉蛋 页面骨架，底部导航可点击切换、左上 ribbon 可返回主页。
+- 安装：APK 传到手机 → 允许「安装未知来源应用」→ 打开 `Uma Bridge`。
+- 现状：图标/角色是自绘占位（官方 UI 图集是 UnityFS 内 ASTC/ETC2 纹理，尚未解码接入）；字体已是官方资源。
