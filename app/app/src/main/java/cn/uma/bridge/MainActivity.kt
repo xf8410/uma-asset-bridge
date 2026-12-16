@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.opengl.GLES20
+import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.Build
@@ -675,7 +676,7 @@ void main() {
             mul4into(mvp, vp3, n.world)
             GLES20.glUniformMatrix4fv(u3Mvp, 1, false, mvp, 0)
             GLES20.glUniformMatrix4fv(u3Model, 1, false, n.world, 0)
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, n.ic, GLES20.GL_UNSIGNED_INT, (n.ioff * 4).toLong())
+            GLES30.glDrawElements(GLES20.GL_TRIANGLES, n.ic, GLES20.GL_UNSIGNED_INT, n.ioff * 4)
         }
     }
 
