@@ -163,9 +163,15 @@ class MainActivity : Activity() {
             Toast.makeText(this, "育成（下一步接入）", Toast.LENGTH_SHORT).show()
             return
         }
-        // 底栏 5 槽
-        if (desX >= 0f && desX <= 1080f && desY >= 1640f && desY <= 1945f) {
-            Toast.makeText(this, "v0.6 先还原官方主页（大厅 3D + 官方 UGUI）；下面页面逐步接", Toast.LENGTH_SHORT).show()
+        // 底栏 5 槽（v0.12 底部锚定：距底 190 设计像素内）
+        val by = if (!landscape) (h - botIn - y) / s else (topIn + dh * s - y) / s
+        if (by >= -10f && by <= 200f) {
+            val sx = (x - dx) / s
+            val names = arrayOf("强化编成", "故事", "主页", "竞赛", "转蛋")
+            val centers = floatArrayOf(114f, 294f, 540f, 786f, 966f)
+            var best = -1; var bd = 140f
+            for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }
+            Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.12 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -204,6 +210,8 @@ class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView
 
     val galleries = ArrayList<Gallery>()
     private val galleryTex = HashMap<String, Int>()
+    private var footerTex = 0
+    private var footerTried = false
     var screen = 0                 // 0 = 登录画面（独立一屏），1 = 主页
 
     private var vw = 1
@@ -594,6 +602,17 @@ void main() {
 
         // 说明：v0.5 遗留的 display_list quad 叠层（footer/header 等）坐标与 UV 映射不成立，
         // 画出来就是错位/花屏碎片，v0.8 起先整体停用，只保留已核验的官方「育成」按钮。
+        // v0.12 底栏（官方 flash 零件图集合成：白底条 + 5 槽渐变块/图标）
+        if (astcOk) {
+            if (!footerTried) { footerTried = true; footerTex = loadPng("ui/footer.png") }
+            if (footerTex != 0) {
+                val fw = 1080f * s
+                val fh = 220f * s
+                val fx = if (!landscape) 0f else dx
+                val fy = if (!landscape) h - bot - 190f * s else top + dh * s - 190f * s
+                drawQuad(footerTex, fx, fy, fw, fh, 0f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 0f)
+            }
+        }
         // 官方「育成」按钮（画在底栏之上）
         if (astcOk && galleries.isNotEmpty()) {
             val hg = galleries[0]
