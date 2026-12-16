@@ -47,6 +47,8 @@ docs/01-assemble.md   75 卷怎么拼：hash 池 / 逻辑名视图 / 校验 / �
 docs/02-cdn-bridge.md CDN 桥：URL 同构、按需拉卷、部署方式、和原 CDN 的差异
 docs/03-loading.md    「资源自己加载到自己需要的地方」：manifest→hash→bundle→对象→slot
 docs/04-gm-backend.md GM 后台：权限模型、接口、与 uma-ps GM 的对接
+docs/05-ui-spec.md   竖屏 UI 布局规格（照台服截图，14 槽位基准 1080×2258）+ 官方 UI 素材名
+docs/ui/             主页槽位标注图
 src/build-index.mjs   75 vol json → manifest.jsonl/volumes.json/stats.json
 src/restore.mjs       下载卷 tar、解包、sha256 校验、可选逻辑名目录
 src/mirror-server.mjs 本地 CDN（同 URL 形状，按需拉卷）
