@@ -1,0 +1,33 @@
+name: fetch-manifest-keys
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch official manifest chain -> hash->key map
+        run: |
+          cd tools/manifest-keys
+          node fetch_manifests.cjs
+          gzip -9 -c manifests/hash_key_map.json > ../hash_key_map.json.gz
+          ls -lh ../hash_key_map.json.gz
+          python3 - <<'PY'
+          import gzip, json
+          d = json.load(gzip.open('../hash_key_map.json.gz'))
+          print('keys', len(d))
+          for k in list(d)[:3]: print(k, d[k])
+          PY
+      - name: Upload keymap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-keys
+          path: tools/hash_key_map.json.gz
+          retention-days: 90
