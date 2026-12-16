@@ -303,9 +303,9 @@ void main() {
         vw = width
         vh = height
         GLES20.glViewport(0, 0, width, height)
-        // 相机：站在大厅内 (0,3,-8) 看向 (0,4,20)，FOV 45°，竖屏 1080×1920 取景
-        val projM = perspective(45.0, vw.toDouble() / vh.toDouble(), 0.1, 1200.0)
-        val viewM = lookAt(0.0, 3.0, -8.0, 0.0, 4.0, 20.0, 0.0, 1.0, 0.0)
+        // 相机：大厅中轴，眼 (0,6,-1.5) 看向前墙拱窗 (0,5,43)，FOV 52°（与官方主页构图对齐：拱窗居中、看板娘站画面中央）
+        val projM = perspective(52.0, vw.toDouble() / vh.toDouble(), 0.1, 1200.0)
+        val viewM = lookAt(0.0, 6.0, -1.5, 0.0, 5.0, 43.0, 0.0, 1.0, 0.0)
         vp3 = mul4(projM, viewM)
     }
 

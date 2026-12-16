@@ -58,21 +58,19 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.6.apk
-          ls -lh uma-bridge-v0.6.apk
-          sha256sum uma-bridge-v0.6.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.7.apk
+          ls -lh uma-bridge-v0.7.apk
+          sha256sum uma-bridge-v0.7.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.6
-          name: "Uma Bridge v0.6（Android debug APK）"
+          tag_name: app-v0.7
+          name: "Uma Bridge v0.7（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - 登录画面与主页拆成两屏：登录 = 官方 KV（assets/ui/home_kv.jpg）+ TAP TO START，点屏才进主页
-            - 主页背景改为官方 home10001 3D 大厅（官方 UnityFS 资产离线烘焙 Mesh/Transform/Material/Texture2D → 自研 GLES3 管线：VBO/IBO + 深度缓冲 + 卡通光照 + 官方 ETC2 贴图解码 PNG）
-              · 来源 bundle：pfb_env_home10001_main000_000 / mid000_000 / sky000_000 + 材质 bundle + tex_env_home10001_*（全部官方 CDN 解密）
-              · 30 个节点 / 36,608 顶点 / 87,708 索引 / 8 材质 / 5 贴图
-            - 主页叠层沿用官方 UGUI 图集 quad + 官方「育成」按钮（官方 RectTransform 坐标）
-            - 移除 v0.5 的「官方图集浏览」页面（不再是 UI 查看器）
-          files: uma-bridge-v0.6.apk
+            - 登录画面与主页分两屏：登录 = 官方 KV + TAP TO START，点屏进主页
+            - 修复 v0.6 主页 3D 大厅相机取景错误（原相机贴墙且过近，画面全是碎片）→ 现对准官方 home10001 大厅中轴：拱形大窗 + 地砖 + 大厅纵深
+            - 主页：官方 3D 大厅（自研 GLES3 管线，官方 ETC2 贴图）+ 官方 UGUI 图集叠层 + 官方「育成」按钮
+            - **固定签名**：从 v0.7 起所有版本使用同一签名证书（keystore/uma.jks），以后直接覆盖安装，无需卸载（v0.6→v0.7 需卸载一次，因签名更换）
+          files: uma-bridge-v0.7.apk
