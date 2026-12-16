@@ -151,7 +151,15 @@ class MainActivity : Activity() {
         val desY = (y - topIn - extra) / s
 
         // 官方「育成」按钮（日服 2.33.5 MyPageHomeTopUI.TrainingButtonRoot 442×240 → x 597..1039, y 1470..1710）
-        if (desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f) {
+        // v0.10：竖屏改为底部锚定（距底 200 设计像素，给底栏留位），不再随 devY 漂移到楼梯上
+        val hitTr = if (!landscape) {
+            val dsx = (x - dx) / s
+            val dBy = (h - botIn - y) / s
+            dsx >= 590f && dsx <= 1080f && dBy >= 190f && dBy <= 450f
+        } else {
+            desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f
+        }
+        if (hitTr) {
             Toast.makeText(this, "育成（下一步接入）", Toast.LENGTH_SHORT).show()
             return
         }
@@ -591,16 +599,18 @@ void main() {
             val hg = galleries[0]
             val htex = galleryTexture(hg)
             if (htex != 0) {
-                val shift = if (!landscape) extra else 0f
                 val glow = findSprite(hg, "utx_eff_btn_traning_00")
                 val main = findSprite(hg, "utx_btn_traning_00")
+                // v0.10：竖屏底部锚定（bottom-right），距底 200 设计像素，右缘距边 41 设计像素
+                val mainX = if (!landscape) w - 41f * s - 442f * s else dx + 597f * s
+                val mainY = if (!landscape) h - bot - 200f * s - 240f * s else top + 1470f * s
                 if (glow != null) {
-                    drawQuad(htex, dx + 580f * s, top + 1458f * s + shift, 476f * s, 264f * s,
+                    drawQuad(htex, mainX - 17f * s, mainY - 12f * s, 476f * s, 264f * s,
                         glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
                         1f, 1f, 1f, 1f, 0f)
                 }
                 if (main != null) {
-                    drawQuad(htex, dx + 597f * s, top + 1470f * s + shift, 442f * s, 240f * s,
+                    drawQuad(htex, mainX, mainY, 442f * s, 240f * s,
                         main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
                         1f, 1f, 1f, 1f, 0f)
                 }
