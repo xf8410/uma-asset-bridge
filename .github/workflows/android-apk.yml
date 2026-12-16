@@ -58,19 +58,22 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.3.apk
-          ls -lh uma-bridge-v0.3.apk
-          sha256sum uma-bridge-v0.3.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.4.apk
+          ls -lh uma-bridge-v0.4.apk
+          sha256sum uma-bridge-v0.4.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.3
-          name: "Uma Bridge v0.3（Android debug APK）"
+          tag_name: app-v0.4
+          name: "Uma Bridge v0.4（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，无 Unity / 无 WebView / 非网页版）
-            - 主页：官方大厅叠层修复（rot 按「度」转弧度 + ASTC 顶点 v 翻转 + x 偏移修正）+ 官方「育成」按钮（home 图集 utx_btn_traning_00 / utx_eff_btn_traning_00）
-            - 新增「官方图集」浏览：7 组官方 UI 图集（4×4 ASTC：编组强化 55 / 竞赛 176 / 故事 61 / 转蛋 86 / 主页 90 / 公共 542 / 大厅通用 31 = 1041 个官方 sprite）
+            - 主页底图：撤掉非官方的离线渲染占位图，改为官方主视觉 KV（1080×2378 官方原图）
+            - 主页「育成」按钮：挪到底栏正上方（官方位置），不再压住底部 5 个官方导航键；底部 2 个被错归类的 quad 归位（阈值 1500）
+            - 主页：官方大厅叠层（rot 按「度」+ ASTC v 翻转修正）+ 官方「育成」按钮（utx_btn_traning_00 / utx_eff_btn_traning_00）
+            - 「官方图集」浏览：7 组官方 UI 图集（4×4 ASTC：编组强化 55 / 竞赛 176 / 故事 61 / 转蛋 86 / 主页 90 / 公共 542 / 大厅通用 31 = 1041 个官方 sprite）
             - 点底部官方导航栏切换页面；图集页左右点屏翻 sprite；点顶部标题条循环切换 7 组图集；主页点「育成」→ 主页图集
-            - 下一步：横屏 footer_landscape、更多官方卷（outgame banner / race logo / gacha banner）、动效（motion json）、3D 场景
-          files: uma-bridge-v0.3.apk
+            - 说明：官方 CDN 不含整屏布局数据（已核 377,077 条资源名：无 scene/prefab/canvas）；位置依据官方截图对拍
+            - 下一步：日服官方截图逐像素对拍 header/ribbon/jukebox 位置、动效（motion json）、3D 大厅场景
+          files: uma-bridge-v0.4.apk

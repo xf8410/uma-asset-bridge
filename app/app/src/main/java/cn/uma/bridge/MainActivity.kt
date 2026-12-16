@@ -185,7 +185,7 @@ class MainActivity : Activity() {
         val desY = (y - topIn - extra) / s
 
         // 官方底栏（bottom-anchored）
-        if (desX >= 0f && desX <= 1080f && desY >= 1770f && desY <= 1945f) {
+        if (desX >= 0f && desX <= 1080f && desY >= 1640f && desY <= 1945f) {
             val slot: Int = when {
                 desX < 336f -> 0
                 desX < 516f -> 1
@@ -211,7 +211,7 @@ class MainActivity : Activity() {
 
         if (renderer.page == 0) {
             // 官方「育成」按钮（bottom-anchored，设计坐标 622..1064 × 1560..1800，含外发光边）
-            if (desX >= 600f && desX <= 1080f && desY >= 1540f && desY <= 1820f) {
+            if (desX >= 590f && desX <= 1080f && desY >= 1340f && desY <= 1620f) {
                 val gi = renderer.galleryIndexById("home")
                 if (gi >= 0) {
                     renderer.page = 1
@@ -564,12 +564,12 @@ void main() {
                         val glow = findSprite(hg, "utx_eff_btn_traning_00")
                         val main = findSprite(hg, "utx_btn_traning_00")
                         if (glow != null) {
-                            drawQuad(htex, dx + 605f * s, top + extra + 1548f * s, 476f * s, 264f * s,
+                            drawQuad(htex, dx + 601f * s, top + extra + 1358f * s, 476f * s, 264f * s,
                                 glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
                                 1f, 1f, 1f, 1f, 0f)
                         }
                         if (main != null) {
-                            drawQuad(htex, dx + 622f * s, top + extra + 1560f * s, 442f * s, 240f * s,
+                            drawQuad(htex, dx + 618f * s, top + extra + 1370f * s, 442f * s, 240f * s,
                                 main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
                                 1f, 1f, 1f, 1f, 0f)
                         }
@@ -583,7 +583,7 @@ void main() {
             if (astcOk && quads.isNotEmpty()) {
                 for (q in quads) {
                     val tex = atlasTex[q.atlas] ?: continue
-                    val shift = if (!landscape && q.y + q.h * 0.5f > 1650f) extra else 0f
+                    val shift = if (!landscape && q.y >= 1500f) extra else 0f
                     drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
                         q.u0, 1f - q.v0, q.u1, 1f - q.v1,
                         1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
@@ -629,7 +629,7 @@ void main() {
             // 图集页底部仍画官方导航栏（footer 那组 quad）
             if (astcOk && quads.isNotEmpty()) {
                 for (q in quads) {
-                    if (q.y + q.h * 0.5f <= 1650f) continue
+                    if (q.y < 1500f) continue
                     val tex = atlasTex[q.atlas] ?: continue
                     val shift = if (!landscape) extra else 0f
                     drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
