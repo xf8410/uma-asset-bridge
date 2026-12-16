@@ -184,34 +184,35 @@ class MainActivity : Activity() {
         val desX = (x - dx) / s
         val desY = (y - topIn - extra) / s
 
-        // 官方底栏（bottom-anchored）
+        // 官方底栏（bottom-anchored）—— 槽位来自日服 APK 2.33.5 官方 Footer 预制体：
+        // CharacterRoot -426 / StoryRoot -246 / MyPageRoot 0 / RaceRoot +246 / GachaRoot +426（中心 x=540）
         if (desX >= 0f && desX <= 1080f && desY >= 1640f && desY <= 1945f) {
-            val slot: Int = when {
-                desX < 336f -> 0
-                desX < 516f -> 1
-                desX < 696f -> 2
-                desX < 876f -> 3
-                else -> 4
-            }
-            if (slot == 0) {
-                renderer.page = 0
-                refreshBars()
-            } else {
-                val id = listOf("teambuilding", "race", "story", "gacha")[slot - 1]
-                val gi = renderer.galleryIndexById(id)
-                if (gi >= 0) {
-                    renderer.page = 1
-                    renderer.galleryIdx = gi
-                    renderer.spriteIdx = 0
-                    refreshBars()
+            when {
+                desX < 204f -> { // umamusume（編組）
+                    val gi = renderer.galleryIndexById("teambuilding")
+                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
+                }
+                desX < 384f -> { // story
+                    val gi = renderer.galleryIndexById("story")
+                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
+                }
+                desX < 696f -> { renderer.page = 0; refreshBars() } // MyPageRoot（主頁，居中）
+                desX < 876f -> { // race
+                    val gi = renderer.galleryIndexById("race")
+                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
+                }
+                else -> { // gacha
+                    val gi = renderer.galleryIndexById("gacha")
+                    if (gi >= 0) { renderer.page = 1; renderer.galleryIdx = gi; renderer.spriteIdx = 0; refreshBars() }
                 }
             }
             return
         }
 
         if (renderer.page == 0) {
-            // 官方「育成」按钮（bottom-anchored，设计坐标 622..1064 × 1560..1800，含外发光边）
-            if (desX >= 590f && desX <= 1080f && desY >= 1340f && desY <= 1620f) {
+            // 官方「育成」按钮：日服 APK 2.33.5 MyPageHomeTopUI.TrainingButtonTweenRoot anchor(0.5,0) pos(278,330) size(464,324)
+            // → TrainingButtonRoot 442×240，中心 x=818、距底 330（1080×1920 设计坐标 x 597..1039, y 1470..1710）
+            if (desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f) {
                 val gi = renderer.galleryIndexById("home")
                 if (gi >= 0) {
                     renderer.page = 1
@@ -554,32 +555,10 @@ void main() {
                 extra = 0f
             }
 
-            // 官方「育成」按钮：home 图集 utx_eff_btn_traning_00（外发光）+ utx_btn_traning_00（按钮本体）
-            if (astcOk) {
-                val hi = galleryIndexById("home")
-                if (hi >= 0) {
-                    val hg = galleries[hi]
-                    val htex = galleryTexture(hg)
-                    if (htex != 0) {
-                        val glow = findSprite(hg, "utx_eff_btn_traning_00")
-                        val main = findSprite(hg, "utx_btn_traning_00")
-                        if (glow != null) {
-                            drawQuad(htex, dx + 601f * s, top + extra + 1358f * s, 476f * s, 264f * s,
-                                glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
-                                1f, 1f, 1f, 1f, 0f)
-                        }
-                        if (main != null) {
-                            drawQuad(htex, dx + 618f * s, top + extra + 1370f * s, 442f * s, 240f * s,
-                                main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
-                                1f, 1f, 1f, 1f, 0f)
-                        }
-                    }
-                }
-            }
-
             // 官方 UI 叠加层（display_list.json）
             //  - rot 单位是「度」→ 转弧度
             //  - 原始 ASTC 上传后 v=0 在纹理底部（Unity 约定），而 display_list 的 uv 是左上原点 → v 取 1-v
+            //  - y≥1500 的底栏层跟屏幕底部对齐（bottom-anchored）：高屏时整体下移 extra
             if (astcOk && quads.isNotEmpty()) {
                 for (q in quads) {
                     val tex = atlasTex[q.atlas] ?: continue
@@ -587,6 +566,33 @@ void main() {
                     drawQuad(tex, dx + q.x * s, top + q.y * s + shift, q.w * s, q.h * s,
                         q.u0, 1f - q.v0, q.u1, 1f - q.v1,
                         1f, 1f, 1f, q.alpha, Math.toRadians(q.rot.toDouble()).toFloat())
+                }
+            }
+
+            // 官方「育成」按钮（画在底栏之上）—— 日服 APK 2.33.5 MyPageHomeTopUI：
+            //   TrainingButtonTweenRoot anchor(0.5,0) pos(278,330) size(464,324)
+            //   TrainingButtonRoot anchor(0.5,0.5) size(442,240) → 设计坐标中心 (818,1590)，x 597..1039，y 1470..1710（bottom-anchored）
+            //   美术：home 图集 utx_eff_btn_traning_00（外发光 476×264）+ utx_btn_traning_00（按钮本体 442×240）
+            if (astcOk) {
+                val hi = galleryIndexById("home")
+                if (hi >= 0) {
+                    val hg = galleries[hi]
+                    val htex = galleryTexture(hg)
+                    if (htex != 0) {
+                        val shift = if (!landscape) extra else 0f
+                        val glow = findSprite(hg, "utx_eff_btn_traning_00")
+                        val main = findSprite(hg, "utx_btn_traning_00")
+                        if (glow != null) {
+                            drawQuad(htex, dx + 580f * s, top + 1458f * s + shift, 476f * s, 264f * s,
+                                glow.x / hg.w, 1f - glow.y / hg.h, (glow.x + glow.w) / hg.w, 1f - (glow.y + glow.h) / hg.h,
+                                1f, 1f, 1f, 1f, 0f)
+                        }
+                        if (main != null) {
+                            drawQuad(htex, dx + 597f * s, top + 1470f * s + shift, 442f * s, 240f * s,
+                                main.x / hg.w, 1f - main.y / hg.h, (main.x + main.w) / hg.w, 1f - (main.y + main.h) / hg.h,
+                                1f, 1f, 1f, 1f, 0f)
+                        }
+                    }
                 }
             }
         } else {
