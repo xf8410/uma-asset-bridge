@@ -131,7 +131,7 @@ class PrepView(
             orientation = LinearLayout.VERTICAL
             setPadding(dp(this, 16f), dp(this, 10f), dp(this, 16f), dp(this, 24f))
         }
-        scroll.addView(col, ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT))
+        scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
 
         // 顶栏
         val bar = LinearLayout(context).apply {
