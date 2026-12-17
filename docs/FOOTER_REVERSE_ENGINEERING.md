@@ -28,3 +28,13 @@
 - home_motion.bin 名字记录共 155 条（含标签 loop/select_in/select_in_end/select_out/next_in 与符号路径 mc_btn_home00、mc_ico_txt_btn_home00/mc_ico_btn_home00、.../mc_txt_btn_home00 等），偏移已可枚举。
 
 - home_motion.bin 表项扫描：5 条带尺寸字段的记录（home_transforms.json）——mc_base_btn_home00 312x134、mc_ico_btn_home00 229x125、mc_txt_btn_home00 100x35、mc_ico_txt_btn_home00 229x141.3、mc_btn_home00 312x151.45，与 footer_parts.json 中部件尺寸吻合；字段(x,y)为元件宽高(注册点),需要再结合矩阵块求屏幕平移。
+
+## 最终映射表 footer_layout_final.json
+5 按钮槽位：编组强化(umamusume) x=-426 / 故事(story) x=-246 / 主页面(home) x=0 / 竞赛(race) x=246 / 扭蛋(gacha) x=426，y=-16。
+各按钮绑定 *__transforms.json 记录与 footer_parts.json 部件：
+- umamusume(编组强化) 4 条记录, 15 个部件
+- story(故事) 4 条记录, 10 个部件
+- home(主页面) 5 条记录, 13 个部件
+- race(竞赛) 5 条记录, 12 个部件
+- gacha(扭蛋) 7 条记录, 15 个部件
+合计 25 条容器记录。
