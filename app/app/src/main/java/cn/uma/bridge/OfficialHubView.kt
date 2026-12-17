@@ -733,38 +733,10 @@ private class HubCardGridAdapter(
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val ctx = parent!!.context
         val item = items[position]
-        val cell = FrameLayout(ctx)
-        val d = ctx.resources.displayMetrics.density
-        val border = ImageView(ctx).apply {
-            scaleType = ImageView.ScaleType.FIT_XY
-            setImageBitmap(odOfficial(ctx, if (item.rarityLabel == "SSR") "supportcard_bg_ssr.png" else "supportcard_bg_sr.png"))
-        }
-        cell.addView(border, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val art = ImageView(ctx).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setImageBitmap(odAsset(ctx, "catalog/support_card/${item.id}.webp") ?: odAsset(ctx, item.icon))
-        }
-        val inset = (1.5f * d + 0.5f).toInt()
-        cell.addView(art, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
-            setMargins(inset, inset, inset, inset)
-        })
-        val lv = TextView(ctx).apply {
-            text = "Lv50"
-            textSize = 7.5f
-            setTextColor(Color.rgb(74, 62, 52))
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            background = GradientDrawable().apply {
-                cornerRadius = 3f * d
-                setColor(0xEEFFFFFF.toInt())
-            }
-        }
-        cell.addView(lv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (12f * d + 0.5f).toInt(), Gravity.BOTTOM).apply {
-            leftMargin = (3f * d).toInt(); rightMargin = (3f * d).toInt(); bottomMargin = (3f * d).toInt()
-        })
-        cell.isClickable = true
-        cell.setOnClickListener { onClick(item) }
-        return cell
+        val tile = OfficialSupportListTile(ctx, item, false)
+        tile.layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odCtx(ctx, 96f))
+        tile.setOnClickListener { onClick(item) }
+        return tile
     }
 }
 

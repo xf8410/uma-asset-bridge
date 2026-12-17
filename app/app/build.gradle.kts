@@ -11,8 +11,8 @@ android {
         applicationId = "cn.uma.bridge"
         minSdk = 24
         targetSdk = 34
-        versionCode = 32
-        versionName = "0.31"
+        versionCode = 33
+        versionName = "0.32"
     }
 
     signingConfigs {

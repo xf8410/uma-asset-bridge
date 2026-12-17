@@ -266,6 +266,97 @@ class OfficialCardTile(
     }
 }
 
+/** 支援卡片一覧 5 列紧凑卡：官方卡面 + 官方稀有度边框 + SSR/属性图标 + 突破◆/Lv50（同游戏列表样式） */
+class OfficialSupportListTile(
+    context: Context,
+    private val item: SupportItem,
+    private val selected: Boolean = false,
+) : FrameLayout(context) {
+    init {
+        val d = resources.displayMetrics.density
+        setBackgroundColor(Color.TRANSPARENT)
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            val name = if (item.rarityLabel == "SSR") "supportcard_bg_ssr.png" else "supportcard_bg_sr.png"
+            setImageBitmap(odOfficial(context, name))
+            if (item.rarityLabel == "R") setColorFilter(PorterDuffColorFilter(Color.rgb(165, 182, 200), PorterDuff.Mode.MULTIPLY))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageBitmap(odAsset(context, "catalog/support_card/${item.id}.webp") ?: odAsset(context, item.icon))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            val ins = odCtx(context, 2f); setMargins(ins, ins, ins, ins)
+        })
+
+        // 左上稀有度：官方色板 tint + 白字
+        val rarityBg = when (item.rarityLabel) {
+            "SSR" -> Color.rgb(226, 120, 186)
+            "SR" -> Color.rgb(118, 158, 214)
+            else -> Color.rgb(140, 152, 168)
+        }
+        val rarity = FrameLayout(context)
+        rarity.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(rarityBg, PorterDuff.Mode.SRC_IN)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        rarity.addView(odText(context, item.rarityLabel, 6.8f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(rarity, LayoutParams(odCtx(context, 30f), odCtx(context, 14f), Gravity.START or Gravity.TOP).apply {
+            leftMargin = odCtx(context, 3f); topMargin = odCtx(context, 3f)
+        })
+
+        // 右上类型图标：速度/耐力/力量/根性/智力 用官方属性图标；友人/团队用文字牌
+        if (item.kind == 1 && item.axis in 0..4) {
+            val iconBox = FrameLayout(context)
+            iconBox.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+                colorFilter = PorterDuffColorFilter(0xF2FFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            iconBox.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, "common_utx_ico_charastatus_0${item.axis}.png"))
+                setPadding(odCtx(context, 2f), odCtx(context, 2f), odCtx(context, 2f), odCtx(context, 2f))
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(iconBox, LayoutParams(odCtx(context, 17f), odCtx(context, 17f), Gravity.END or Gravity.TOP).apply {
+                rightMargin = odCtx(context, 3f); topMargin = odCtx(context, 3f)
+            })
+        } else if (item.kind >= 2) {
+            val badge = odText(context, if (item.kind == 3) "チーム" else "友人", 6.2f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                background = odRounded(if (item.kind == 3) Color.rgb(76, 142, 208) else Color.rgb(240, 150, 70), Color.WHITE, 1f, 4f, d)
+            }
+            addView(badge, LayoutParams(odCtx(context, 28f), odCtx(context, 14f), Gravity.END or Gravity.TOP).apply {
+                rightMargin = odCtx(context, 3f); topMargin = odCtx(context, 3f)
+            })
+        }
+
+        // 底部：突破 ◆◆◆◆ + Lv50（白字深描边，直接压在卡面上）
+        val bottom = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            setPadding(odCtx(context, 2f), 0, odCtx(context, 3f), odCtx(context, 2f))
+        }
+        bottom.addView(odText(context, "◆◆◆◆", 5.8f, Color.rgb(126, 224, 255), true).apply {
+            setShadowLayer(2f, 0f, 1f, 0xCC241A2E.toInt())
+            includeFontPadding = false
+        })
+        bottom.addView(odText(context, "Lv50", 8f, Color.WHITE, true).apply {
+            setShadowLayer(2.5f, 0f, 1f, 0xDD241A2E.toInt())
+            includeFontPadding = false
+            setPadding(odCtx(context, 3f), 0, 0, 0)
+        })
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+
+        if (selected) {
+            foreground = odRounded(Color.TRANSPARENT, Color.rgb(255, 186, 56), 3f, 6f, d)
+        }
+        isClickable = true
+    }
+}
+
 private class OfficialCharaTile(
     context: Context,
     private val item: CharaItem,
@@ -527,38 +618,38 @@ class OfficialDeckView(
     }
 
     private fun buildPickerPage(): FrameLayout {
-        val scaffold = OfficialScaffold(
-            context, "bg_classroom.jpg", "サポートカード一覧",
-            onBack = { closePicker() }
-        )
-        // 右上官方排序按钮（common_utx_btn_sort_00）
-        val sortBtn = ImageView(context).apply {
-            setImageBitmap(odOfficial(context, "common_utx_ico_sort_00.png"))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.rgb(244, 247, 252))
-            setPadding(odCtx(context, 7f), odCtx(context, 7f), odCtx(context, 7f), odCtx(context, 7f))
-            isClickable = true
-            setOnClickListener {
-                sortRarity = !sortRarity
-                Toast.makeText(context, if (sortRarity) "SSR優先で並べ替え" else "標準順", Toast.LENGTH_SHORT).show()
-                refreshPickerGrid()
-            }
-        }
-        scaffold.header.addView(sortBtn, LayoutParams(odCtx(context, 38f), odCtx(context, 38f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = odCtx(context, 10f)
+        val root = FrameLayout(context)
+        root.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageBitmap(odOfficial(context, "bg_classroom.jpg"))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        // 顶部官方色板染紫标题带「支援卡片一覧」（同游戏支援卡片一覧页）
+        val head = FrameLayout(context)
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(Color.rgb(112, 88, 164), PorterDuff.Mode.SRC_IN)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        head.addView(odText(context, "支援卡片一覧", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(odCtx(context, 16f), 0, 0, 0)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        root.addView(head, LayoutParams(odCtx(context, 160f), odCtx(context, 38f), Gravity.TOP or Gravity.START).apply {
+            leftMargin = odCtx(context, 8f); topMargin = odCtx(context, 10f)
         })
 
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 8f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            setPadding(odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 4f))
+            background = odRounded(0xEFFFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
         }
         val grid = GridView(context).apply {
-            numColumns = 4
+            numColumns = 5
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             horizontalSpacing = odCtx(context, 4f)
-            verticalSpacing = odCtx(context, 6f)
-            setPadding(odCtx(context, 4f), odCtx(context, 4f), odCtx(context, 4f), odCtx(context, 4f))
+            verticalSpacing = odCtx(context, 5f)
+            setPadding(odCtx(context, 4f), odCtx(context, 2f), odCtx(context, 4f), odCtx(context, 2f))
             clipToPadding = false
             setSelector(android.R.color.transparent)
             setCacheColorHint(Color.TRANSPARENT)
@@ -572,27 +663,31 @@ class OfficialDeckView(
         grid.adapter = gridAdapter
         panel.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val detailBox = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(odCtx(context, 10f), odCtx(context, 5f), odCtx(context, 10f), odCtx(context, 5f))
-            background = odRounded(Color.rgb(246, 248, 252), Color.rgb(220, 228, 240), 1.2f, 8f, resources.displayMetrics.density)
+        // 底部状态条（深色半透明，同游戏「持有數 / 篩選 / 開放上限 / 降序」）
+        val foot = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(odCtx(context, 8f), 0, odCtx(context, 8f), 0)
+            background = odRounded(0xD93E3A48.toInt(), 0, 0f, 6f, resources.displayMetrics.density)
         }
-        detailName = odText(context, "", 14f, Color.rgb(58, 47, 37), true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        detailDesc = odText(context, "", 10.5f, Color.rgb(96, 82, 68), false).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        detailBox.addView(detailName)
-        detailBox.addView(detailDesc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = odCtx(context, 3f)
-        })
-        panel.addView(detailBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 62f)).apply {
-            topMargin = odCtx(context, 4f)
+        foot.addView(odText(context, "持有數　${supportList.size}/${supportList.size}", 9.5f, Color.WHITE, true))
+        foot.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        foot.addView(odText(context, "篩選：OFF", 9.5f, Color.WHITE, true))
+        foot.addView(odText(context, "　開放上限", 9.5f, Color.WHITE, true))
+        foot.addView(odText(context, "　降序", 9.5f, Color.WHITE, true))
+        panel.addView(foot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 26f)))
+
+        root.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            setMargins(odCtx(context, 8f), odCtx(context, 54f), odCtx(context, 8f), odCtx(context, 78f))
         })
 
+        // 底部：官方白瓷片「戻る」+ 官方绿色「決定」
         val btnRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val backBtn = OfficialPillButton(context, "戻る", false) { closePicker() }
-        btnRow.addView(backBtn, LinearLayout.LayoutParams(0, odCtx(context, 44f), 1f).apply { rightMargin = odCtx(context, 5f) })
+        btnRow.addView(backBtn, LinearLayout.LayoutParams(0, odCtx(context, 46f), 1f).apply { rightMargin = odCtx(context, 6f) })
         val okBtn = OfficialPillButton(context, "決定", true) {
             if (pickerSlot >= 0 && pickerSlot < 6 && pickerSelectedId > 0) {
                 deck[pickerSlot] = pickerSelectedId
@@ -603,15 +698,30 @@ class OfficialDeckView(
                 Toast.makeText(context, "カードを選択してください", Toast.LENGTH_SHORT).show()
             }
         }
-        btnRow.addView(okBtn, LinearLayout.LayoutParams(0, odCtx(context, 44f), 1f).apply { leftMargin = odCtx(context, 5f) })
-        panel.addView(btnRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = odCtx(context, 6f)
+        btnRow.addView(okBtn, LinearLayout.LayoutParams(0, odCtx(context, 46f), 1f).apply { leftMargin = odCtx(context, 6f) })
+        root.addView(btnRow, LayoutParams(LayoutParams.MATCH_PARENT, odCtx(context, 46f), Gravity.BOTTOM).apply {
+            leftMargin = odCtx(context, 12f); rightMargin = odCtx(context, 12f); bottomMargin = odCtx(context, 16f)
         })
-
-        scaffold.body.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
-            setMargins(odCtx(context, 8f), odCtx(context, 4f), odCtx(context, 8f), odCtx(context, 8f))
+        // 右上角官方排序按钮
+        val sort = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "common_utx_ico_sort_00.png"))
+            setBackgroundColor(Color.rgb(244, 247, 252))
+            setPadding(odCtx(context, 5f), odCtx(context, 5f), odCtx(context, 5f), odCtx(context, 5f))
+            isClickable = true
+            setOnClickListener {
+                sortRarity = !sortRarity
+                Toast.makeText(context, if (sortRarity) "SSR優先で並べ替え" else "標準順", Toast.LENGTH_SHORT).show()
+                refreshPickerGrid()
+            }
+        }
+        root.addView(sort, LayoutParams(odCtx(context, 36f), odCtx(context, 36f), Gravity.TOP or Gravity.END).apply {
+            rightMargin = odCtx(context, 12f); topMargin = odCtx(context, 12f)
         })
-        return scaffold
+        // keep references used by updatePickerDetail harmless
+        detailName = null
+        detailDesc = null
+        return root
     }
 
     private fun sortedCards(): List<SupportItem> =
@@ -764,11 +874,8 @@ class OfficialDeckView(
         override fun getItemId(position: Int): Long = items[position].id.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val item = items[position]
-            val tile = OfficialCardTile(ctx, item, true)
-            tile.layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odCtx(ctx, 108f))
-            if (item.id == selectedId) {
-                tile.foreground = odRounded(Color.TRANSPARENT, Color.rgb(255, 178, 48), 3f, 6f, ctx.resources.displayMetrics.density)
-            }
+            val tile = OfficialSupportListTile(ctx, item, item.id == selectedId)
+            tile.layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odCtx(ctx, 96f))
             tile.setOnClickListener { onPick(item) }
             return tile
         }
