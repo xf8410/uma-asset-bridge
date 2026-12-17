@@ -167,7 +167,7 @@ class MainActivity : Activity() {
         val by = if (!landscape) (h - botIn - y) / s else (topIn + 1920f * s + extra - y) / s
         if (by >= -10f && by <= 200f) {
             val sx = (x - dx) / s
-            val names = arrayOf("强化编成", "故事", "主页", "竞赛", "转蛋")
+            val names = arrayOf("编组强化", "故事", "主页面", "竞赛", "扭蛋")
             val centers = floatArrayOf(114f, 294f, 540f, 786f, 966f)
             var best = -1; var bd = 140f
             for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }

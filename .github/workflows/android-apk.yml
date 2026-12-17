@@ -58,20 +58,20 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.15.apk
-          ls -lh uma-bridge-v0.15.apk
-          sha256sum uma-bridge-v0.15.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.16.apk
+          ls -lh uma-bridge-v0.16.apk
+          sha256sum uma-bridge-v0.16.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.15
-          name: "Uma Bridge v0.15（Android debug APK）"
+          tag_name: app-v0.16
+          name: "Uma Bridge v0.16（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.15 改动：第5槽图标换用正向精灵。
+            - v0.16 改动：底栏顺序固定为 编组强化/故事/主页面/竞赛/扭蛋，扭蛋用正向吉祥物图标。
               · 修正地板贴图：地板用的 lm00 材质原来错绑到 base01 贴图（条纹花屏），改绑官方 main000_000_base00（2048²）→ 现在是正常的木/砖拼花+中央徽章地板
               · 相机拉远放宽：眼 (0,6,-4.8) → 看 (0,4.6,43)，FOV 57°（原 52°/贴得太近，楼梯占画面太大；现在二层楼梯只在两侧露边，更接近官方主页构图）
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.15.apk
+          files: uma-bridge-v0.16.apk
