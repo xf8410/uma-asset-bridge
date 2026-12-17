@@ -15,6 +15,8 @@ class Scenario15Data(
     val normal: Array<Array<IntArray>>,
     val keikoJunior: Array<IntArray>,
     val keikoClassic: Array<IntArray>,
+    val normalFailThresholds: Array<IntArray>,
+    val keikoFailThresholds: Array<IntArray>,
     val actEffects: Array<ActEffect>,
     val advices: Map<Int, AdviceDef>,
     val fusion: Map<Int, FusionDef>,
@@ -159,6 +161,9 @@ class Scenario15Data(
             val keiko = training.getJSONObject("keiko")
             val keikoJunior = parse2d(keiko.getJSONArray("junior"))
             val keikoClassic = parse2d(keiko.getJSONArray("classic"))
+            val failO = root.optJSONObject("failureThresholds")
+            val normalFail = failO?.optJSONArray("normal")?.let { parse2d(it) } ?: Array(5) { IntArray(5) { 520 } }
+            val keikoFail = failO?.optJSONArray("keiko")?.let { parse2d(it) } ?: Array(5) { IntArray(10) { 520 } }
 
             val actEffJa = root.getJSONArray("actEffects")
             val actEffects = Array(actEffJa.length()) { i ->
@@ -177,7 +182,7 @@ class Scenario15Data(
                 val eff = o.getJSONObject("effect")
                 val levelsJa = eff.getJSONArray("levels")
                 val levels = Array(levelsJa.length()) { levelsJa.getJSONObject(it) }
-                advices[o.getInt("id")] = AdviceDef(o.getInt("id"), o.optString("name"), o.optInt("fusion_type"), o.optInt("add_schedule_type"), eff.getString("kind"), levels)
+                advices[o.getInt("id")] = AdviceDef(o.getInt("id"), o.optString("name"), o.optInt("fusionType", o.optInt("fusion_type", 0)), o.optInt("addScheduleType", o.optInt("add_schedule_type", 0)), eff.getString("kind"), levels)
             }
 
             val fusion = HashMap<Int, FusionDef>()
@@ -246,6 +251,8 @@ class Scenario15Data(
                 normal = normal,
                 keikoJunior = keikoJunior,
                 keikoClassic = keikoClassic,
+                normalFailThresholds = normalFail,
+                keikoFailThresholds = keikoFail,
                 actEffects = actEffects,
                 advices = advices,
                 fusion = fusion,

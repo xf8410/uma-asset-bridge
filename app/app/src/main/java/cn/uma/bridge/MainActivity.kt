@@ -15,12 +15,16 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import cn.uma.bridge.game.CatalogData
+import cn.uma.bridge.game.CharaItem
 import cn.uma.bridge.game.Scenario15Data
+import cn.uma.bridge.game.SupportItem
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -50,7 +54,15 @@ class MainActivity : Activity() {
     private lateinit var hint: TextView
     private lateinit var root: FrameLayout
     private var trainingView: Scenario15View? = null
+    private var prepView: View? = null
+    private var catalogView: CatalogPageView? = null
+    private var catalogReturnToPrep = false
     private var scenario15Data: Scenario15Data? = null
+    private var charaCatalog: List<CharaItem>? = null
+    private var supportCatalog: List<SupportItem>? = null
+    private var selectedCharaId: Int = 1001
+    private var selectedDeck: List<Int> = emptyList()
+    private var selectedParents: List<Int> = emptyList()
     private var bgm: BgmPlayer? = null
     private var bgmStarted = false
 
@@ -109,17 +121,98 @@ class MainActivity : Activity() {
         bgm = BgmPlayer()
     }
 
-    /** 打开剧本 15「朋、史解き ―午式駿大祭―」机制实装界面 */
-    private fun openScenario15() {
+    private fun ensureCatalogs() {
+        if (charaCatalog == null) charaCatalog = CatalogData.loadChara(this)
+        if (supportCatalog == null) supportCatalog = CatalogData.loadSupport(this)
+        val chars = charaCatalog!!
+        val cards = supportCatalog!!
+        if (chars.none { it.id == selectedCharaId }) selectedCharaId = chars.firstOrNull()?.id ?: 1001
+        if (selectedDeck.isEmpty()) selectedDeck = cards.take(6).map { it.id }
+    }
+
+    /** 育成入口：剧本开始之前的流程（剧本 15 → 担当马娘 → 支援卡编成 → 继承 → 开始） */
+    private fun openPrep() {
+        if (prepView != null || catalogView != null || trainingView != null) return
+        try {
+            ensureCatalogs()
+            val v = PrepView(
+                this, charaCatalog!!, supportCatalog!!, selectedCharaId, selectedDeck, selectedParents,
+                onPickChara = { openCatalog(CatalogPageView.MODE_CHARA, true) },
+                onPickDeck = { openCatalog(CatalogPageView.MODE_SUPPORT, true) },
+                onPickParents = { openCatalog(CatalogPageView.MODE_PARENT, true) },
+                onStart = { startScenario15() },
+                onExit = { closePrep() },
+            )
+            prepView = v
+            try { hint.visibility = View.GONE } catch (_: Throwable) {}
+            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "育成准备加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun closePrep() {
+        val v = prepView ?: return
+        prepView = null
+        try { root.removeView(v) } catch (_: Throwable) {}
+    }
+
+    private fun openCatalog(mode: Int, returnToPrep: Boolean) {
+        try {
+            ensureCatalogs()
+            if (catalogView != null) {
+                val old = catalogView!!
+                catalogView = null
+                root.removeView(old)
+            }
+            if (!returnToPrep) closePrep()
+            catalogReturnToPrep = returnToPrep
+            val v = CatalogPageView(
+                this, mode, charaCatalog!!, supportCatalog!!,
+                selectedCharaId, selectedDeck, selectedParents,
+                onBack = { handleCatalogClose() },
+                onCharaPicked = { id -> selectedCharaId = id; handleCatalogClose() },
+                onDeckChanged = { list -> selectedDeck = list },
+                onParentsChanged = { list -> selectedParents = list },
+                onDone = { handleCatalogClose() },
+            )
+            catalogView = v
+            try { hint.visibility = View.GONE } catch (_: Throwable) {}
+            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "页面加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun handleCatalogClose() {
+        val v = catalogView ?: return
+        catalogView = null
+        try { root.removeView(v) } catch (_: Throwable) {}
+        if (catalogReturnToPrep) {
+            val p = prepView
+            prepView = null
+            if (p != null) try { root.removeView(p) } catch (_: Throwable) {}
+            openPrep()
+        }
+    }
+
+    /** 开始剧本 15：携带准备阶段选择的担当/支援卡/随机种子进入引擎 */
+    private fun startScenario15() {
         if (trainingView != null) return
+        val p = prepView
+        prepView = null
+        if (p != null) try { root.removeView(p) } catch (_: Throwable) {}
         try {
             val data = scenario15Data ?: Scenario15Data.load(this).also { scenario15Data = it }
-            val v = Scenario15View(this, data) { closeScenario15() }
+            val trainee = charaCatalog?.firstOrNull { it.id == selectedCharaId }?.name ?: "スペシャルウィーク"
+            val deckLabel = "官方支援卡 ${selectedDeck.size}/6 张全解锁"
+            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis())
             trainingView = v
-            try { hint.visibility = android.view.View.GONE } catch (_: Throwable) {}
+            try { hint.visibility = View.GONE } catch (_: Throwable) {}
             root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         } catch (t: Throwable) {
             Toast.makeText(this, "剧本 15 加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            openPrep()
         }
     }
 
@@ -133,6 +226,14 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (trainingView != null) {
             closeScenario15()
+            return
+        }
+        if (catalogView != null) {
+            handleCatalogClose()
+            return
+        }
+        if (prepView != null) {
+            closePrep()
             return
         }
         @Suppress("DEPRECATION")
@@ -247,7 +348,7 @@ class MainActivity : Activity() {
             desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f
         }
         if (hitTr) {
-            openScenario15()
+            openPrep()
             return
         }
         // 底栏 5 槽（v0.12 底部锚定：距底 190 设计像素内）
@@ -258,7 +359,11 @@ class MainActivity : Activity() {
             val centers = floatArrayOf(114f, 294f, 540f, 786f, 966f)
             var best = -1; var bd = 140f
             for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }
-            Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.17 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
+            if (best == 0) {
+                openPrep()
+            } else {
+                Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     /** 标题 BGM：官方 snd_bgm_title_02 解码后的 48kHz/16bit/stereo PCM，AudioTrack 流式读取循环播放（不依赖 MediaPlayer） */

@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowInsets
 import cn.uma.bridge.game.Scenario15Data
 import cn.uma.bridge.game.Scenario15Engine
+import java.util.Locale
 import kotlin.math.min
 
 /**
@@ -22,9 +23,12 @@ class Scenario15View(
     context: Context,
     private val data: Scenario15Data,
     private val onExit: () -> Unit,
+    private val traineeName: String = "スペシャルウィーク",
+    private val deckLabel: String = "默认全解锁 6 张",
+    initialSeed: Long = System.currentTimeMillis(),
 ) : View(context) {
 
-    private var engine = Scenario15Engine(data)
+    private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel)
     private val regions = ArrayList<Region>()
     private var scale = 1f
     private var offsetX = 0f
@@ -199,7 +203,7 @@ class Scenario15View(
             val btnStroke = if (p.keiko) Color.rgb(255, 122, 184) else Color.rgb(92, 160, 235)
             box(500f, y + 10f, 1046f, y + rowH - 10f, btnFill, btnStroke, 14f)
             text("▶ ${p.label}", 518f, y + 44f, 23f, if (p.keiko) Color.rgb(255, 184, 218) else Color.rgb(150, 215, 255), true)
-            text("失败 ${p.failPct}%", 1028f, y + 44f, 20f, if (p.failPct == 0) Color.rgb(130, 235, 170) else Color.rgb(255, 160, 140), true, Paint.Align.RIGHT)
+            text(String.format(Locale.US, "失败%.1f%% 成功%.1f%%", p.failRate, 100f - p.failRate), 1028f, y + 44f, 16f, if (p.failRate == 0f) Color.rgb(130, 235, 170) else Color.rgb(255, 160, 140), true, Paint.Align.RIGHT)
             val g = p.gains
             text("速+${g[0]} 耐+${g[1]} 力+${g[2]} 根+${g[3]} 智+${g[4]} SP+${p.spGain}", 518f, y + 80f, 19f, Color.WHITE, true)
             val hpStr = (if (p.hpDelta >= 0) "+" else "") + p.hpDelta
@@ -274,7 +278,7 @@ class Scenario15View(
             box(200f, 1120f, 510f, 1220f, Color.rgb(52, 42, 78), Color.rgb(255, 122, 184), 18f)
             text("再来一局", 355f, 1182f, 30f, Color.WHITE, true, Paint.Align.CENTER)
             region(200f, 1120f, 510f, 1220f) {
-                engine = Scenario15Engine(data, System.currentTimeMillis())
+                engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel)
                 invalidate()
             }
             box(570f, 1120f, 880f, 1220f, Color.rgb(32, 48, 76), Color.rgb(120, 180, 240), 18f)

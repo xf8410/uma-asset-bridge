@@ -1,5 +1,6 @@
 package cn.uma.bridge.game
 
+import java.util.Locale
 import java.util.Random
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -23,7 +24,13 @@ import kotlin.math.roundToInt
  * 编成视作 5 种类型齐全（sp_training / sp_limit / status_limit 生效）；目标比赛不模拟具体赛事，只发
  * 放 +4 最低演目槽与基础 SP/粉丝；休息/外出按固定值回复；无自选比赛/友人外出/疾病。
  */
-class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
+class Scenario15Engine(
+    val data: Scenario15Data,
+    seed: Long = 20261217L,
+    val traineeName: String = "スペシャルウィーク",
+    val deckLabel: String = "默认全解锁 6 张",
+) {
+    val seed: Long = seed
     private val rng = Random(seed)
 
     class ActState(var level: Int = 1, var gauge: Int = 0, var boundSlot: Int = 0)
@@ -35,7 +42,7 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
         val gains: IntArray,
         val spGain: Int,
         val hpDelta: Int,
-        val failPct: Int,
+        val failRate: Float,
         val advice: Scenario15Data.AdviceEffect,
         val adviceId: Int,
         val adviceOrigin: Int,
@@ -85,7 +92,8 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
     private val logLines = ArrayDeque<String>()
 
     init {
-        log("剧本 15「${data.name}」启动：日服 2.33.5 master，从 T${data.careerStartTurn} 开始（T1–T2 序盘引导跳过）")
+        log("剧本 15「${data.name}」启动：担当 $traineeName｜支援卡 $deckLabel｜种子 $seed")
+        log("日服 2.33.5 master，从 T${data.careerStartTurn} 开始（T1–T2 序盘引导跳过）；随机数用种子 PRNG（java.util.Random）")
         log("教诲传授：5 个基础教诲 101–501 已分配（默认 101→速 201→耐 301→力 401→根 501→智）")
         log("基线：得意率 +20；演目 Lv 上限 ${data.actLevelCap}（含友人卡吾妻）；进度发表会 T24/T48/T68")
     }
@@ -227,13 +235,22 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
         }
         if (isUraTurn() && keiko) hpDelta += data.finalsAct.vital
 
-        val failPct: Int = when {
-            forceSuccess -> 0
-            isUraTurn() -> 0 // 本番演出：失败率 -100%
-            advice.failVitalThreshold >= 0 && hp >= advice.failVitalThreshold -> 0
-            else -> {
-                val d = (100 - hp).coerceAtLeast(0) / 100.0
-                (d * d * 100.0).roundToInt().coerceIn(0, 100)
+        // 官方失败率公式（对应 umasim calc_training_failure_rate）：
+        // x0 = single_mode_training.failure_rate / 10（按训练位与当前等级）
+        // base = (!(体力 < x0)) ? 0 : clamp((100 - 体力) * (x0 - 体力) / 40, 0, 99)
+        // final = base * (100 - scenarioDrop) / 100；URA 本番 / 不屈阈值 令 drop=100；编成支援卡 fail_rate_drop 暂未建模=0
+        val failRate: Float = if (forceSuccess) 0f else {
+            val drop = when {
+                isUraTurn() && keiko -> data.finalsAct.failRateDrop
+                advice.failVitalThreshold >= 0 && hp >= advice.failVitalThreshold -> 100
+                else -> 0
+            }
+            if (drop >= 100) 0f else {
+                val levelIdx = ((if (keiko) act.level else trainingLevel()).coerceIn(1, 10)) - 1
+                val row = if (keiko) data.keikoFailThresholds.getOrNull(actIndex) else data.normalFailThresholds.getOrNull(actIndex)
+                val x0 = (row?.getOrNull(levelIdx) ?: 520) / 10f
+                val base = (if (hp < x0) (100f - hp) * (x0 - hp) / 40f else 0f).coerceIn(0f, 99f)
+                (base * (100 - drop) / 100f).coerceIn(0f, 100f)
             }
         }
         val label = when {
@@ -249,7 +266,7 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
             else -> "成功：对应演目槽 +1；普通成功计数 ${normalSuccessCount}→${normalSuccessCount + 1}"
         }
         val slot = acts[actIndex].boundSlot
-        return TrainingPreview(actIndex, keiko, label, gains, spGain, hpDelta, failPct, advice, slotAdviceId[slot], slotFusionOrigin[slot], note)
+        return TrainingPreview(actIndex, keiko, label, gains, spGain, hpDelta, failRate, advice, slotAdviceId[slot], slotFusionOrigin[slot], note)
     }
 
     private fun nextCampLevelUpTurn(): Int = data.campLevelUpTurns.firstOrNull { it >= turn } ?: turn
@@ -257,11 +274,14 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
     fun train(actIndex: Int): Boolean {
         if (finished) return false
         val p = preview(actIndex)
-        val failed = p.failPct > 0 && rng.nextInt(100) < p.failPct
+        val roll: Float? = if (p.failRate > 0f) rng.nextInt(10000) / 100f else null
+        val failed = roll != null && roll < p.failRate
+        val rateText = String.format(Locale.US, "失败%.1f%% 成功%.1f%%", p.failRate, 100f - p.failRate)
+        val rollText = roll?.let { String.format(Locale.US, "骰子%.2f", it) } ?: "必成/免检"
         if (failed) {
             hp = (hp - 5).coerceAtLeast(0)
             motivation = (motivation - 1).coerceAtLeast(1)
-            log("T$turn ${data.acts[actIndex].name} ${p.label}失败（失败率 ${p.failPct}%）：体力-5 干劲-1；演目槽/等级不变")
+            log("T$turn ${data.acts[actIndex].name} ${p.label}失败（$rateText，$rollText）：体力-5 干劲-1；演目槽/等级不变")
             advanceTurn()
             return false
         }
@@ -293,9 +313,9 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
                 val beforeLv = act.level
                 act.level = min(data.actLevelCap, act.level + 1)
                 act.gauge = 0
-                log("T$turn ${data.acts[actIndex].name} ${p.label}成功：$gainText $hpText；演目 Lv $beforeLv→${act.level}，槽清零")
+                log("T$turn ${data.acts[actIndex].name} ${p.label}成功（$rateText，$rollText）：$gainText $hpText；演目 Lv $beforeLv→${act.level}，槽清零")
             } else {
-                log("T$turn ${data.acts[actIndex].name} ${p.label}成功：$gainText $hpText；合宿中不升 Lv、不清槽")
+                log("T$turn ${data.acts[actIndex].name} ${p.label}成功（$rateText，$rollText）：$gainText $hpText；合宿中不升 Lv、不清槽")
             }
             if (p.advice.supportAssist) {
                 assistSupportLeft = data.assistSupportCount
@@ -312,7 +332,7 @@ class Scenario15Engine(val data: Scenario15Data, seed: Long = 20261217L) {
         } else {
             normalSuccessCount++
             gainGauge(actIndex, 1)
-            log("T$turn ${data.acts[actIndex].name} 通常训练成功：$gainText $hpText；${data.acts[actIndex].name}槽 +1")
+            log("T$turn ${data.acts[actIndex].name} 通常训练成功（$rateText，$rollText）：$gainText $hpText；${data.acts[actIndex].name}槽 +1")
             if (p.advice.kensanRate > 0 && rng.nextInt(100) < p.advice.kensanRate) {
                 hp = (hp - 5).coerceAtLeast(0)
                 skillPt += 20
