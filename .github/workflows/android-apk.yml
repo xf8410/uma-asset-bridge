@@ -58,17 +58,18 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.17.apk
-          ls -lh uma-bridge-v0.17.apk
-          sha256sum uma-bridge-v0.17.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.18.apk
+          ls -lh uma-bridge-v0.18.apk
+          sha256sum uma-bridge-v0.18.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.17
-          name: "Uma Bridge v0.17（Android debug APK）"
+          tag_name: app-v0.18
+          name: "Uma Bridge v0.18（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
+            - v0.18 修复：v0.17 底栏在真机上变成黑色剪影——6x6 ASTC 图集上传后采样异常；改为直接加载官方 ASTC 无损解码的 PNG 图集（assets/ui/footer_atlas.png，像素与官方图集一致，徽标已是 PNG 正常显示）。其余同 v0.17。
             - v0.17 改动：底栏改回官方精灵重建（撤销 v0.12–v0.16 的 PIL 手工拼图 footer.png）。
               · 官方图集 tx_uTex_fl_footer_btn00_0_C（1024² ASTC，附 PNG 回退），32 个 quad 全部来自官方 slices UV + 官方 motion 求值（assets/ui/footer_draw.json），含图集内 90° 旋转存储精灵的四角 UV 映射
               · 5 槽官方顺序：编组强化(umamusume) / 故事(story) / 主页面(home，选中态) / 竞赛(race) / 扭蛋(gacha)；槽位中心 114/294/540/786/966（prefab RectTransform 锚点，锚底 y=1920）
@@ -78,4 +79,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.17.apk
+          files: uma-bridge-v0.18.apk

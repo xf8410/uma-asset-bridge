@@ -50,3 +50,8 @@
   · 粉色马蹄铁徽标 utx_ico_badge_01（common 图集 52×56）：槽位+58，home 为 540+126；y=1804。
   · 未绘制动态活动角标（ico_champaign00 / ico_matomete00 / utx_ico_raceevent_00 等）与不可见的 home_on01 米色椭圆高亮。
 - 输出：`app/src/main/assets/ui/footer_draw.json`（32 quads，含四角 UV：TL,TR,BR,BL，rotated 精灵按“存储为直立顺时针 90°”映射）；`footer_atlas.png`（解码官方图集，ASTC 不可用时回退）；`footer_badge.png`。MainActivity 新增 `drawQuadUV` 逐 quad 绘制，移除 footer.png。
+
+## v0.18 修复（APK 真机底栏全黑）
+- 现象：v0.17 真机截图中底栏 5 槽全部是不透明黑色剪影（alpha 轮廓正确、RGB 全黑），PNG 徽标与 4x4 ASTC 的育成按钮正常。
+- 原因：底栏图集 tx_uTex_fl_footer_btn00_0_C 为 6x6 ASTC（1024²，467,856B = 171×171×16），其上传/采样在真机 GLES 环境异常，采样返回 (0,0,0,1)。
+- 修复：MainActivity 底栏统一使用 `assets/ui/footer_atlas.png`（由官方 ASTC 无损解码的 1024² RGBA PNG，UV/几何/footer_draw.json 完全不变）；ASTC 仅作 PNG 缺失时的回退。

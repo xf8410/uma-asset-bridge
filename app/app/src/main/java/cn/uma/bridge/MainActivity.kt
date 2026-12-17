@@ -483,7 +483,8 @@ void main() {
             footerQuads.clear()
         }
         footerBadgeTex = loadPng("ui/footer_badge.png")
-        footerFallbackTex = if (footerAtlasKey.isEmpty() || atlasTex.containsKey(footerAtlasKey)) 0 else loadPng("ui/footer_atlas.png")
+        // v0.18：底栏图集直接用官方 ASTC 无损解码的 PNG（部分设备/环境 6x6 ASTC 上传后采样为不透明黑）
+        footerFallbackTex = loadPng("ui/footer_atlas.png")
 
         // 官方主页图集（育成按钮）—— 供叠层使用
         galleries.clear()
@@ -636,7 +637,8 @@ void main() {
 
         // v0.17 底栏：官方精灵 tx_uTex_fl_footer_btn00_0_C 图集 + 官方 motion/slices 求值的 32 个 quad
         // （编组强化/故事/主页面/竞赛/扭蛋，主页面为选中态；v0.16 手工 PIL footer.png 已移除）
-        val fAtlas = (if (footerAtlasKey.isNotEmpty()) atlasTex[footerAtlasKey] else null) ?: footerFallbackTex
+        val fAtlas = if (footerFallbackTex != 0) footerFallbackTex
+            else if (footerAtlasKey.isNotEmpty()) (atlasTex[footerAtlasKey] ?: 0) else 0
         if (footerQuads.isNotEmpty() && fAtlas != 0) {
             val fbaseY = top + (if (!landscape) extra else 0f)
             for (q in footerQuads) {
