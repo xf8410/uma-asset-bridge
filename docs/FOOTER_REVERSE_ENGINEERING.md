@@ -26,3 +26,5 @@
 
 ## 进展
 - home_motion.bin 名字记录共 155 条（含标签 loop/select_in/select_in_end/select_out/next_in 与符号路径 mc_btn_home00、mc_ico_txt_btn_home00/mc_ico_btn_home00、.../mc_txt_btn_home00 等），偏移已可枚举。
+
+- home_motion.bin 表项扫描：5 条带尺寸字段的记录（home_transforms.json）——mc_base_btn_home00 312x134、mc_ico_btn_home00 229x125、mc_txt_btn_home00 100x35、mc_ico_txt_btn_home00 229x141.3、mc_btn_home00 312x151.45，与 footer_parts.json 中部件尺寸吻合；字段(x,y)为元件宽高(注册点),需要再结合矩阵块求屏幕平移。
