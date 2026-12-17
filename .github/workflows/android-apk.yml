@@ -58,18 +58,26 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.19.apk
-          ls -lh uma-bridge-v0.19.apk
-          sha256sum uma-bridge-v0.19.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.20.apk
+          ls -lh uma-bridge-v0.20.apk
+          sha256sum uma-bridge-v0.20.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.19
-          name: "Uma Bridge v0.19（Android debug APK）"
+          tag_name: app-v0.20
+          name: "Uma Bridge v0.20（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.19 修复（合并 v0.18）：
+            - v0.20 启动/标题画面改造（还原官方启动流程）：
+              · 启动先播放官方标题动画：APK 内 assets/PreinResource/Movie/m/Title/title_movie_02.usm（CRID/USM，35.7MB）
+                用官方流密钥 0x0000450D608C479F 解出 H.264（720×1600、24fps、33.37s、无音轨）→ 无损封装 assets/ui/title_movie.mp4
+                （原版「好几张图连续闪过去」实际是这一条 33 秒快切 PV，不是多张静态图轮播）
+              · 启动动画由 TextureView + MediaPlayer 播放，按 720:1600 等比铺满屏幕居中裁切（center-crop）；播放完或点屏跳过 → 淡出到标题 KV
+              · 标题 KV 改用 assets/ui/title_kv.jpg（1080×2260，去掉原 home_kv.jpg 顶部 118px 纯黑条），按图片真实宽高比 cover 适配，不再套用 1080×1920 设计坐标而放大裁掉两侧
+              · 标题 BGM：官方 assets/PreinResource/Sound/b/snd_bgm_title_02.acb/awb（HCA，同一流密钥）解码 → assets/ui/title_bgm.ogg（48kHz 立体声，107.99s，循环播放），点 TAP TO START 进主页后停止
+              · TAP TO START 在启动动画播完/跳过后显示，点按进入 3D 主页面
+            - 已含 v0.19 修复（合并 v0.18）：
               · v0.17 真机底栏全黑剪影：6x6 ASTC 图集上传后采样异常 → 改为直接加载官方 ASTC 无损解码的 PNG 图集 assets/ui/footer_atlas.png（像素与官方一致）
               · PNG 纹理 V 方向：GLUtils.texImage2D 位图顶行对应 v=0（v0.17 截图中徽标上下颠倒可证），footer_draw.json 的 UV 已按 v_app = 1 - v 换算并重导出，徽标/图集方向修正
             - v0.17 改动：底栏改回官方精灵重建（撤销 v0.12–v0.16 的 PIL 手工拼图 footer.png）。
@@ -81,4 +89,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.19.apk
+          files: uma-bridge-v0.20.apk

@@ -1,8 +1,13 @@
 package cn.uma.bridge
 
 import android.app.Activity
+import android.content.res.AssetFileDescriptor
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
 import android.opengl.GLES20
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
@@ -11,6 +16,9 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -29,9 +37,11 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Uma Bridge v0.17 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
+ * Uma Bridge v0.20 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
- *  - 登录画面（独立一屏）：官方 KV（assets/ui/home_kv.jpg），点屏进入主页
+ *  - 启动画面：官方 title_movie_02.usm（流密钥解密 → H.264 720×1600 24fps 33.37s，无音轨）
+ *    + 官方标题 BGM snd_bgm_title_02（循环）；点屏可跳过
+ *  - 登录/标题画面（独立一屏）：官方 KV（assets/ui/title_kv.jpg，1080×2260）+ TAP TO START，点屏进入主页
  *  - 主页：官方 home10001 3D 大厅（自研 UnityFS 资产离线烘焙：Mesh/Transform/Material/Texture2D
  *          → 自研 GLES3 管线渲染）+ 官方 UGUI 叠层（display_list quads，官方 ASTC 图集）
  *          + 官方「育成」按钮（官方 RectTransform 坐标）
@@ -40,6 +50,12 @@ class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: UiRenderer
     private lateinit var hint: TextView
+    private lateinit var movieView: TextureView
+    private var moviePlayer: MediaPlayer? = null
+    private var bgmPlayer: MediaPlayer? = null
+    private var movieDone = false
+    private var videoPaused = false
+    private var bgmPaused = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +90,32 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             letterSpacing = 0.25f
             setShadowLayer(6f, 0f, 2f, 0xCC000000.toInt())
+            visibility = View.GONE // 启动动画播放期间隐藏，播完/跳过后显示在标题 KV 上
+        }
+
+        // v0.20：启动画面 = 官方 title_movie_02.usm（CRID/USM 流密钥解密 → H.264 720×1600 24fps 33.37s）
+        // 由 TextureView + MediaPlayer 播放，播放结束或点屏后淡出到静态标题 KV（TAP TO START）
+        movieView = TextureView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                    if (!movieDone) startMovie(st)
+                }
+                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                    updateMovieTransform()
+                }
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    releaseMoviePlayer()
+                    return true
+                }
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+            }
+            setOnTouchListener { _, ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    skipMovie()
+                    true
+                } else true
+            }
         }
 
         val root = FrameLayout(this)
@@ -81,6 +123,7 @@ class MainActivity : Activity() {
         root.addView(hint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = (resources.displayMetrics.density * 96).toInt()
         })
+        root.addView(movieView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         hint.setOnApplyWindowInsetsListener { v, ins ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -94,14 +137,142 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun assetFd(path: String): AssetFileDescriptor = assets.openFd(path)
+
+    /** 启动动画：官方标题 PV（无音轨），按 9:20 等比铺满屏幕（center-crop） */
+    private fun startMovie(st: SurfaceTexture) {
+        if (movieDone || moviePlayer != null) return
+        try {
+            val mp = MediaPlayer()
+            assetFd("ui/title_movie.mp4").use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            mp.setSurface(Surface(st))
+            mp.isLooping = false
+            mp.setVolume(0f, 0f) // 音轨为空；标题 BGM 由 bgmPlayer 单独循环播放
+            mp.setOnVideoSizeChangedListener { _, _, _ -> movieView.post { updateMovieTransform() } }
+            mp.setOnCompletionListener { finishMovie() }
+            mp.setOnErrorListener { _, _, _ -> finishMovie(); true }
+            mp.setOnPreparedListener { p ->
+                updateMovieTransform()
+                try { p.start() } catch (e: Exception) { finishMovie() }
+            }
+            moviePlayer = mp
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            finishMovie()
+        }
+        startBgm()
+    }
+
+    /** 官方标题 BGM：snd_bgm_title_02.acb/awb（HCA 用同一流密钥解出 → OGG Vorbis，循环播放） */
+    private fun startBgm() {
+        if (bgmPlayer != null) return
+        try {
+            val mp = MediaPlayer()
+            assetFd("ui/title_bgm.ogg").use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            mp.isLooping = true
+            mp.prepare()
+            mp.start()
+            bgmPlayer = mp
+        } catch (e: Exception) {
+            bgmPlayer = null
+        }
+    }
+
+    private fun stopBgm() {
+        try { bgmPlayer?.stop() } catch (_: Exception) {}
+        try { bgmPlayer?.release() } catch (_: Exception) {}
+        bgmPlayer = null
+        bgmPaused = false
+    }
+
+    private fun releaseMoviePlayer() {
+        val mp = moviePlayer
+        moviePlayer = null
+        try { mp?.setOnCompletionListener(null) } catch (_: Exception) {}
+        try { mp?.setOnErrorListener(null) } catch (_: Exception) {}
+        try { mp?.stop() } catch (_: Exception) {}
+        try { mp?.release() } catch (_: Exception) {}
+        videoPaused = false
+    }
+
+    /** TextureView center-crop：视频宽高比 720:1600，等比放大铺满屏幕并居中裁切 */
+    private fun updateMovieTransform() {
+        val vw = movieView.width
+        val vh = movieView.height
+        if (vw <= 0 || vh <= 0) return
+        val mp = moviePlayer
+        val mw = if (mp != null && runCatching { mp.videoWidth }.getOrDefault(0) > 0) mp.videoWidth else 720
+        val mh = if (mp != null && runCatching { mp.videoHeight }.getOrDefault(0) > 0) mp.videoHeight else 1600
+        val sx = vw.toFloat() / mw
+        val sy = vh.toFloat() / mh
+        val s = max(sx, sy)
+        val qx = s / sx
+        val qy = s / sy
+        val mat = Matrix()
+        mat.setScale(qx, qy)
+        mat.postTranslate((vw - vw * qx) * 0.5f, (vh - vh * qy) * 0.5f)
+        movieView.setTransform(mat)
+    }
+
+    /** 启动动画结束（自然播完 / 点屏跳过 / 解码失败）：淡出视频层 → 静态标题 KV + TAP TO START */
+    private fun finishMovie() {
+        if (movieDone) return
+        movieDone = true
+        releaseMoviePlayer()
+        runOnUiThread {
+            hint.visibility = View.VISIBLE
+            if (movieView.visibility == View.VISIBLE) {
+                movieView.animate().alpha(0f).setDuration(350).withEndAction {
+                    movieView.visibility = View.GONE
+                    movieView.alpha = 1f
+                }.start()
+            }
+        }
+    }
+
+    private fun skipMovie() {
+        if (movieDone) return
+        finishMovie()
+    }
+
     override fun onResume() {
         super.onResume()
         glView.onResume()
+        if (videoPaused) {
+            try { moviePlayer?.start() } catch (_: Exception) {}
+            videoPaused = false
+        }
+        if (bgmPaused) {
+            try { bgmPlayer?.start() } catch (_: Exception) {}
+            bgmPaused = false
+        }
     }
 
     override fun onPause() {
         super.onPause()
         glView.onPause()
+        try {
+            if (moviePlayer?.isPlaying == true) {
+                moviePlayer?.pause()
+                videoPaused = true
+            }
+        } catch (_: Exception) {}
+        try {
+            if (bgmPlayer?.isPlaying == true) {
+                bgmPlayer?.pause()
+                bgmPaused = true
+            }
+        } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        releaseMoviePlayer()
+        stopBgm()
+        super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -127,7 +298,8 @@ class MainActivity : Activity() {
         // 登录画面（独立一屏）→ 点一下进入主页
         if (renderer.screen == 0) {
             renderer.screen = 1
-            runOnUiThread { hint.visibility = android.view.View.GONE }
+            stopBgm()
+            runOnUiThread { hint.visibility = View.GONE }
             return
         }
 
@@ -207,7 +379,9 @@ class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView
     private var uTexLoc = -1
     private var vbo = 0
 
-    private var bgTex = 0          // 登录/标题：官方 KV
+    private var bgTex = 0          // 登录/标题：官方 KV（title_kv.jpg，1080×2260）
+    private var kvW = 1080f
+    private var kvH = 2260f
     private var dw = 1080f
     private var dh = 1920f
     private val atlasTex = HashMap<String, Int>()
@@ -427,7 +601,14 @@ void main() {
         dw = root.optDouble("width", 1080.0).toFloat()
         dh = root.optDouble("height", 1920.0).toFloat()
 
-        bgTex = loadPng("ui/home_kv.jpg")
+        // v0.20：标题 KV 使用裁掉顶部 118px 纯黑条后的官方内容区（1080×2260），按真实宽高比 cover 适配
+        val kvOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        assets.open("ui/title_kv.jpg").use { BitmapFactory.decodeStream(it, null, kvOpts) }
+        if (kvOpts.outWidth > 0 && kvOpts.outHeight > 0) {
+            kvW = kvOpts.outWidth.toFloat()
+            kvH = kvOpts.outHeight.toFloat()
+        }
+        bgTex = loadPng("ui/title_kv.jpg")
 
         if (astcOk) {
             val atl = root.optJSONObject("atlases")
@@ -599,8 +780,8 @@ void main() {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
             setProjection(vw.toFloat(), vh.toFloat())
             val w = vw.toFloat(); val h = vh.toFloat()
-            val bgS = max(w / dw, h / dh)
-            drawQuad(bgTex, (w - dw * bgS) * 0.5f, (h - dh * bgS) * 0.5f, dw * bgS, dh * bgS, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+            val bgS = max(w / kvW, h / kvH)
+            drawQuad(bgTex, (w - kvW * bgS) * 0.5f, (h - kvH * bgS) * 0.5f, kvW * bgS, kvH * bgS, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
             return
         }
 
