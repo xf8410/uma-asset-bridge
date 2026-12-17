@@ -49,3 +49,17 @@
 - **随机数**：`Scenario15Engine(data, seed, ...)` 用 `java.util.Random(seed)` 单局单一 PRNG 流（时间戳种子，入场/再来一局重取）；每次训练记录骰子 `rng.nextInt(10000)/100` 与失败率/成功率；追加稽古也走同一流；种子在界面日志显示，同种子可复现。这是替代实现，官方客户端 PRNG 算法/调用顺序不在 master/CDN 中，未对齐。
 - 剧本开始前流程（v0.25）：育成入口 → 剧本确认 → 担当马娘（175 全解锁，官方 `chara/chrXXXX/chr_icon_XXXX`）→ 支援卡编成 6 张（572 全解锁，官方 `supportcard/supportXXXXX/support_card_s_XXXXX`）→ 继承（简化：仅选 2 名，不结算相性/因子）→ 开始剧本 15。界面用原生 Android View + 官方 PNG，不再用 Canvas 画卡片/图标。
 - 教诲转成按默认预设自动配对；游戏内由玩家自选配对，机制上任意 2+3 组合可换成表驱动参数。
+
+## v0.27 支援卡全量实装与页面拆分（2026-12）
+
+### 支援卡数据
+- 来源：日服 2.33.5 `master.mdb` 的 `support_card_data` / `support_card_effect_table` / `support_card_unique_effect`。
+- 覆盖：全部 572 张支援卡，满破 Lv50 面板（`assets/game/support_effects.json`，与旧 `cardDB.json` 563 张 rank4 逐字段校验 0 mismatch），并修正 `support_catalog.json` 的 type/axis 映射（101 速 / 105 耐 / 102 力 / 103 根 / 106 智，友人/团队 axis=-1）。
+- 已接入面板：友情 youQing、干劲 ganJing、训练效果 xunLian、训练加成 bonus[速/耐/力/根/智/SP]、初始属性 initialBonus、初始羁绊 initialJiBan、失败率下降 failRateDrop、体力消耗下降 vitalCostDrop、智力训练回体 wizVitalBonus、赛后 saiHou、得意率 deYiLv（记录字段）。
+- 已接入固有：`type_0<=30` 的无条件两条 line 已合并入面板；特殊固有已实现 101（羁绊阈值加 line）、102（非本轴训练效果）、103（卡种类数训练效果）、104（粉丝换算训练效果）、106（友情训练次数）、107（体力线性友情）、113（友情训练体力消耗下降）、120（编成类型计数属性加成）、121（羁绊增益）。105/115 已在初始属性/初始羁绊结算。108/109/110/111/112/114/116/117/118/119/122 仍未建模，界面不宣称已生效。
+- 参与规则（当前简化）：普通支援卡仅参与同轴训练位；友人/团队卡视为全训练位参与；每个训练位人数 = 1 担当 + 参与卡数量，上限 5；演目稽古仍按友情训练处理。
+- 仍非官方/未建模：PRNG 为单流 `java.util.Random(seed)` 替代实现；失败率二次曲线为社区拟合，`failure_rate` 仅是阈值；得意率/位置分布/事件/技能灵感/比赛加成/支援卡事件尚未建模；`good_trainer` 保留 ±2 公式但暂无事件来源。
+
+### 界面
+- 底栏「编组强化」与主页「育成」已拆分为两个独立页面：`DeckBuildView` 只负责 6 张支援卡编成（官方 ribbon `common_utx_frm_ribbon_01_sl.png` + 官方卡图），`PrepView` 负责剧本 15 育成准备（官方 `home_utx_btn_traning_00.png` 育成图 + 官方卡图/马娘图）。
+- 所有支援卡默认全解锁；在编成页编辑后返回编成页，不再回到育成准备页。

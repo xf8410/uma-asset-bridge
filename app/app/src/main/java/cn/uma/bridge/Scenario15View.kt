@@ -26,9 +26,10 @@ class Scenario15View(
     private val traineeName: String = "スペシャルウィーク",
     private val deckLabel: String = "默认全解锁 6 张",
     initialSeed: Long = System.currentTimeMillis(),
+    private val deckEffects: List<cn.uma.bridge.game.SupportEffect> = emptyList(),
 ) : View(context) {
 
-    private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel)
+    private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel, deckEffects)
     private val regions = ArrayList<Region>()
     private var scale = 1f
     private var offsetX = 0f
@@ -278,7 +279,7 @@ class Scenario15View(
             box(200f, 1120f, 510f, 1220f, Color.rgb(52, 42, 78), Color.rgb(255, 122, 184), 18f)
             text("再来一局", 355f, 1182f, 30f, Color.WHITE, true, Paint.Align.CENTER)
             region(200f, 1120f, 510f, 1220f) {
-                engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel)
+                engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects)
                 invalidate()
             }
             box(570f, 1120f, 880f, 1220f, Color.rgb(32, 48, 76), Color.rgb(120, 180, 240), 18f)

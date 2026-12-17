@@ -22,6 +22,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import cn.uma.bridge.game.CatalogData
+import cn.uma.bridge.game.SupportEffect
+import cn.uma.bridge.game.SupportEffectData
 import cn.uma.bridge.game.CharaItem
 import cn.uma.bridge.game.Scenario15Data
 import cn.uma.bridge.game.SupportItem
@@ -55,11 +57,14 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var trainingView: Scenario15View? = null
     private var prepView: View? = null
+    private var deckBuildView: View? = null
     private var catalogView: CatalogPageView? = null
     private var catalogReturnToPrep = false
+    private var catalogReturnToDeck = false
     private var scenario15Data: Scenario15Data? = null
     private var charaCatalog: List<CharaItem>? = null
     private var supportCatalog: List<SupportItem>? = null
+    private var supportEffectMap: Map<Int, SupportEffect>? = null
     private var selectedCharaId: Int = 1001
     private var selectedDeck: List<Int> = emptyList()
     private var selectedParents: List<Int> = emptyList()
@@ -124,6 +129,7 @@ class MainActivity : Activity() {
     private fun ensureCatalogs() {
         if (charaCatalog == null) charaCatalog = CatalogData.loadChara(this)
         if (supportCatalog == null) supportCatalog = CatalogData.loadSupport(this)
+        if (supportEffectMap == null) supportEffectMap = SupportEffectData.load(this)
         val chars = charaCatalog!!
         val cards = supportCatalog!!
         if (chars.none { it.id == selectedCharaId }) selectedCharaId = chars.firstOrNull()?.id ?: 1001
@@ -157,7 +163,31 @@ class MainActivity : Activity() {
         try { root.removeView(v) } catch (_: Throwable) {}
     }
 
-    private fun openCatalog(mode: Int, returnToPrep: Boolean) {
+    /** 底栏「编组强化」：独立的支援卡编成页（非育成准备） */
+    private fun openDeckBuild() {
+        if (deckBuildView != null || catalogView != null || trainingView != null || prepView != null) return
+        try {
+            ensureCatalogs()
+            val v = DeckBuildView(
+                this, supportCatalog!!, selectedDeck,
+                onEditDeck = { openCatalog(CatalogPageView.MODE_SUPPORT, false, true) },
+                onExit = { closeDeckBuild() },
+            )
+            deckBuildView = v
+            try { hint.visibility = View.GONE } catch (_: Throwable) {}
+            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "编组强化加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun closeDeckBuild() {
+        val v = deckBuildView ?: return
+        deckBuildView = null
+        try { root.removeView(v) } catch (_: Throwable) {}
+    }
+
+    private fun openCatalog(mode: Int, returnToPrep: Boolean, returnToDeck: Boolean = false) {
         try {
             ensureCatalogs()
             if (catalogView != null) {
@@ -167,6 +197,7 @@ class MainActivity : Activity() {
             }
             if (!returnToPrep) closePrep()
             catalogReturnToPrep = returnToPrep
+            catalogReturnToDeck = returnToDeck
             val v = CatalogPageView(
                 this, mode, charaCatalog!!, supportCatalog!!,
                 selectedCharaId, selectedDeck, selectedParents,
@@ -188,7 +219,13 @@ class MainActivity : Activity() {
         val v = catalogView ?: return
         catalogView = null
         try { root.removeView(v) } catch (_: Throwable) {}
-        if (catalogReturnToPrep) {
+        if (catalogReturnToDeck) {
+            catalogReturnToDeck = false
+            val d = deckBuildView
+            deckBuildView = null
+            if (d != null) try { root.removeView(d) } catch (_: Throwable) {}
+            openDeckBuild()
+        } else if (catalogReturnToPrep) {
             val p = prepView
             prepView = null
             if (p != null) try { root.removeView(p) } catch (_: Throwable) {}
@@ -206,7 +243,8 @@ class MainActivity : Activity() {
             val data = scenario15Data ?: Scenario15Data.load(this).also { scenario15Data = it }
             val trainee = charaCatalog?.firstOrNull { it.id == selectedCharaId }?.name ?: "スペシャルウィーク"
             val deckLabel = "官方支援卡 ${selectedDeck.size}/6 张全解锁"
-            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis())
+            val deckEffects = selectedDeck.mapNotNull { supportEffectMap?.get(it) }
+            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis(), deckEffects)
             trainingView = v
             try { hint.visibility = View.GONE } catch (_: Throwable) {}
             root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -234,6 +272,10 @@ class MainActivity : Activity() {
         }
         if (prepView != null) {
             closePrep()
+            return
+        }
+        if (deckBuildView != null) {
+            closeDeckBuild()
             return
         }
         @Suppress("DEPRECATION")
@@ -360,7 +402,7 @@ class MainActivity : Activity() {
             var best = -1; var bd = 140f
             for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }
             if (best == 0) {
-                openPrep()
+                openDeckBuild()
             } else {
                 Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
             }

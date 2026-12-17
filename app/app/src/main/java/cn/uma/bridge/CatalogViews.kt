@@ -143,7 +143,14 @@ class PrepView(
         }
         bar.addView(action("← 返回大厅", Color.rgb(40, 48, 72), Color.WHITE, Color.rgb(92, 112, 152)) { onExit() })
         bar.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        bar.addView(tv("育成准备", 22f, Color.rgb(255, 224, 150), true))
+        bar.addView(ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(this@PrepView, 82f), dp(this@PrepView, 45f))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(AssetBitmaps.load(context, "ui/official/home_utx_btn_traning_00.png"))
+        })
+        bar.addView(tv("育成", 22f, Color.rgb(255, 224, 150), true).apply {
+            setPadding(dp(this@PrepView, 6f), 0, 0, 0)
+        })
         col.addView(bar)
 
         // 剧本
@@ -497,5 +504,119 @@ class CatalogPageView(
             }
             return root
         }
+    }
+}
+/** 编组强化（底栏第 1 格）：与育成入口分开的官方支援卡编成页，使用官方 ribbon/卡图 */
+class DeckBuildView(
+    context: Context,
+    private val supportList: List<SupportItem>,
+    private val selectedDeck: List<Int>,
+    private val onEditDeck: () -> Unit,
+    private val onExit: () -> Unit,
+) : FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private val supportById = supportList.associateBy { it.id }
+
+    private fun tv(text: String, sizeSp: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = sizeSp
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun action(label: String, fill: Int, fg: Int, stroke: Int = 0, onClick: () -> Unit): TextView =
+        tv(label, 15f, fg, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(this, 14f), dp(this, 11f), dp(this, 14f), dp(this, 11f))
+            background = rounded(fill, stroke, 10f, density)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    init {
+        setBackgroundColor(Color.rgb(11, 15, 27))
+        applyInsets(this)
+
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        val col = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(this, 16f), dp(this, 10f), dp(this, 16f), dp(this, 24f))
+        }
+        scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+
+        // 官方 ribbon 标题（assets/ui/official/common_utx_frm_ribbon_01_sl.png）
+        val header = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this@DeckBuildView, 72f))
+            addView(ImageView(context).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(this@DeckBuildView, 248f), dp(this@DeckBuildView, 72f), Gravity.CENTER)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(AssetBitmaps.load(context, "ui/official/common_utx_frm_ribbon_01_sl.png"))
+            })
+            addView(tv("编组强化", 19f, Color.WHITE, true).apply {
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            })
+        }
+        col.addView(header)
+        col.addView(tv("支援卡编成 · ${supportList.size} 张全解锁（官方卡图 + 2.33.5 master 面板）", 13f, Color.rgb(170, 190, 220)).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(this@DeckBuildView, 2f), 0, dp(this@DeckBuildView, 12f))
+        })
+
+        // 6 槽
+        val gridCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(this, 12f), dp(this, 12f), dp(this, 12f), dp(this, 12f))
+            background = rounded(Color.rgb(22, 31, 52), Color.rgb(54, 74, 112), 14f, density)
+        }
+        for (row in 0 until 2) {
+            val rowView = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(this@DeckBuildView, 8f)
+                }
+            }
+            for (colIdx in 0 until 3) {
+                val slot = row * 3 + colIdx
+                val item = selectedDeck.getOrNull(slot)?.let { supportById[it] }
+                val holder = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val iv = ImageView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(this@DeckBuildView, 78f), dp(this@DeckBuildView, 78f))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    if (item != null) setImageBitmap(AssetBitmaps.load(context, item.icon))
+                }
+                holder.addView(iv)
+                holder.addView(tv(item?.short ?: "空位", 11f, if (item != null) Color.rgb(215, 225, 245) else Color.rgb(110, 130, 160)).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(this@DeckBuildView, 3f), 0, 0)
+                })
+                if (item != null) holder.addView(tv("${item.rarityLabel} · ${item.type}", 10f, Color.rgb(255, 205, 120)).apply { gravity = Gravity.CENTER })
+                rowView.addView(holder)
+            }
+            gridCard.addView(rowView)
+        }
+        col.addView(gridCard)
+
+        col.addView(action("编辑支援卡编成（${supportList.size} 张全解锁）", Color.rgb(46, 62, 96), Color.rgb(190, 225, 255), Color.rgb(110, 150, 220)) { onEditDeck() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(this@DeckBuildView, 12f)
+            }
+        })
+        col.addView(action("返回大厅", Color.rgb(40, 48, 72), Color.WHITE, Color.rgb(92, 112, 152)) { onExit() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(this@DeckBuildView, 8f)
+            }
+        })
+
+        addView(scroll)
     }
 }
