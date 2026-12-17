@@ -30,8 +30,26 @@ class Scenario15Engine(
     val traineeName: String = "スペシャルウィーク",
     val deckLabel: String = "默认全解锁 6 张",
     val deckEffects: List<SupportEffect> = emptyList(),
+    val skillCatalog: List<SkillItem> = emptyList(),
 ) {
     val seed: Long = seed
+    private val skillById: Map<Int, SkillItem> = skillCatalog.associateBy { it.id }
+    private val learnedSkillIds = LinkedHashSet<Int>()
+    fun learnedSkillIds(): List<Int> = learnedSkillIds.toList()
+    fun learnedSkills(): List<SkillItem> = learnedSkillIds.mapNotNull { skillById[it] }
+    fun isSkillLearned(id: Int): Boolean = learnedSkillIds.contains(id)
+    fun learnedSkillCount(kind: Int): Int = learnedSkillIds.count { skillById[it]?.kind == kind }
+    /** 消耗 SP 习得一个技能；返回是否成功。不消耗回合。 */
+    fun learnSkill(id: Int): Boolean {
+        if (finished) return false
+        val sk = skillById[id] ?: return false
+        if (learnedSkillIds.contains(id)) return false
+        if (skillPt < sk.cost) return false
+        skillPt -= sk.cost
+        learnedSkillIds.add(id)
+        log("T$turn 技能習得：${sk.name}（SP-${sk.cost}，剩余 SP $skillPt）")
+        return true
+    }
     private val rng = Random(seed)
 
     class ActState(var level: Int = 1, var gauge: Int = 0, var boundSlot: Int = 0)
@@ -304,8 +322,16 @@ class Scenario15Engine(
                     // p=[effect8, step5, cap20]：当前体力每 5 点 +1%，上限 20%（100 体力→+20%）
                     cb.xunLian += min(p.getOrElse(2) { 20 }, hp.coerceAtLeast(0) / p.getOrElse(1) { 5 }.coerceAtLeast(1))
                 }
-                // 116（按已学技能类别计数）、118/119（位置分布/出现率）、122（下回合得意率）
-                // 需要技能系统或支援卡位置分布模型，当前引擎未建模，见 docs/SCENARIO15_MECHANICS.md。
+                116 -> {
+                    // p=[category(1速度/2加速/3回复), effectId, perSkill, maxCount]：按已习得技能数加效果
+                    val cat = p.getOrElse(0) { 0 }
+                    val effId = p.getOrElse(1) { 0 }
+                    val per = p.getOrElse(2) { 0 }
+                    val cap = p.getOrElse(3) { 0 }
+                    val cnt = min(cap, learnedSkillCount(cat))
+                    if (cnt > 0 && effId > 0) applyLine(cb, effId, cnt * per)
+                }
+                // 118/119（位置分布/出现率）、122（下回合得意率）仍需位置分布模型，当前引擎未建模。
                 117 -> {
                     // p=[effect8, step25, cap20]：全训练设施 Lv 合计，每 1 点 +1%，上限 20%
                     val sumLv = trainingLevel() * 5

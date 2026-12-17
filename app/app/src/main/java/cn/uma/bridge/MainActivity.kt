@@ -26,6 +26,8 @@ import cn.uma.bridge.game.SupportEffect
 import cn.uma.bridge.game.SupportEffectData
 import cn.uma.bridge.game.CharaItem
 import cn.uma.bridge.game.Scenario15Data
+import cn.uma.bridge.game.SkillData
+import cn.uma.bridge.game.SkillItem
 import cn.uma.bridge.game.SupportItem
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -66,6 +68,7 @@ class MainActivity : Activity() {
     private var charaCatalog: List<CharaItem>? = null
     private var supportCatalog: List<SupportItem>? = null
     private var supportEffectMap: Map<Int, SupportEffect>? = null
+    private var skillCatalog: List<SkillItem>? = null
     private var selectedCharaId: Int = 1001
     private var selectedDeck: List<Int> = emptyList()
     private var selectedParents: List<Int> = emptyList()
@@ -131,6 +134,7 @@ class MainActivity : Activity() {
         if (charaCatalog == null) charaCatalog = CatalogData.loadChara(this)
         if (supportCatalog == null) supportCatalog = CatalogData.loadSupport(this)
         if (supportEffectMap == null) supportEffectMap = SupportEffectData.load(this)
+        if (skillCatalog == null) skillCatalog = SkillData.load(this)
         val chars = charaCatalog!!
         val cards = supportCatalog!!
         if (chars.none { it.id == selectedCharaId }) selectedCharaId = chars.firstOrNull()?.id ?: 1001
@@ -252,7 +256,7 @@ class MainActivity : Activity() {
             val trainee = charaCatalog?.firstOrNull { it.id == selectedCharaId }?.name ?: "スペシャルウィーク"
             val deckLabel = "官方支援卡 ${selectedDeck.size}/6 张全解锁"
             val deckEffects = selectedDeck.mapNotNull { supportEffectMap?.get(it) }
-            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis(), deckEffects)
+            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis(), deckEffects, skillCatalog ?: emptyList())
             trainingView = v
             try { hint.visibility = View.GONE } catch (_: Throwable) {}
             root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))

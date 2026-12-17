@@ -2,18 +2,24 @@ package cn.uma.bridge
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PorterDuff
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PorterDuffColorFilter
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import cn.uma.bridge.game.Scenario15Data
 import cn.uma.bridge.game.Scenario15Engine
+import cn.uma.bridge.game.SkillItem
 import java.util.Locale
 
 /**
@@ -29,9 +35,14 @@ class Scenario15View(
     private val deckLabel: String = "默认全解锁 6 张",
     initialSeed: Long = System.currentTimeMillis(),
     private val deckEffects: List<cn.uma.bridge.game.SupportEffect> = emptyList(),
+    private val skillCatalog: List<SkillItem> = emptyList(),
 ) : FrameLayout(context) {
 
-    private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel, deckEffects)
+    private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel, deckEffects, skillCatalog)
+    private var skillOverlay: View? = null
+    private var skillHeaderTv: TextView? = null
+    private var skillAdapter: SkillRowAdapter? = null
+    private var skillFilter: Int = -1
     private val scroll = ScrollView(context)
     private val midCol = LinearLayout(context)
     private val statusBox = LinearLayout(context)
@@ -68,8 +79,20 @@ class Scenario15View(
         header.addView(odText(context, "剧本15 · ${data.name}", 15f, Color.rgb(58, 46, 36), true).apply {
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setPadding(odCtx(context, 14f), 0, odCtx(context, 48f), 0)
+            setPadding(odCtx(context, 14f), 0, odCtx(context, 128f), 0)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        header.addView(odText(context, "必成 ${if (engine.forceSuccess) "ON" else "OFF"}", 9.5f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            background = odRounded(
+                if (engine.forceSuccess) Color.rgb(214, 102, 142) else Color.rgb(112, 132, 156),
+                0, 0f, 8f, resources.displayMetrics.density
+            )
+            isClickable = true
+            setOnClickListener { engine.toggleForceSuccess(); refresh() }
+        }, LayoutParams(odCtx(context, 68f), odCtx(context, 30f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = odCtx(context, 44f)
+        })
         header.addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageBitmap(odOfficial(context, "home_utx_ico_history_back_00.png"))
@@ -352,15 +375,163 @@ class Scenario15View(
         return btn
     }
 
+    private fun openSkillOverlay() {
+        if (skillOverlay != null) return
+        val ov = FrameLayout(context).apply { isClickable = true }
+        addView(ov, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        skillOverlay = ov
+        buildSkillOverlay()
+    }
+
+    private fun closeSkillOverlay() {
+        val ov = skillOverlay ?: return
+        skillOverlay = null
+        skillHeaderTv = null
+        skillAdapter = null
+        try { removeView(ov) } catch (_: Throwable) {}
+    }
+
+    private fun buildSkillOverlay() {
+        val ov = skillOverlay ?: return
+        ov.removeAllViews()
+        ov.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageBitmap(odOfficial(context, "bg_scenario15.jpg"))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            odInsets(this)
+            setPadding(dp(8f), dp(6f), dp(8f), dp(8f))
+            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 14f, resources.displayMetrics.density)
+        }
+        ov.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            setMargins(dp(6f), dp(4f), dp(6f), dp(6f))
+        })
+
+        // 官方绿色标题条（同 status_common_header_00_sl）+ 官方返回按钮
+        val head = FrameLayout(context)
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "singlestart_utx_frm_status_common_header_00_sl.png"))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val title = odText(context, "", 14f, Color.rgb(58, 46, 36), true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(14f), 0, dp(46f), 0)
+        }
+        skillHeaderTv = title
+        head.addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "home_utx_ico_history_back_00.png"))
+            setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
+            isClickable = true
+            setOnClickListener { closeSkillOverlay() }
+        }, LayoutParams(dp(42f), dp(42f), Gravity.END or Gravity.CENTER_VERTICAL))
+        panel.addView(head, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42f)))
+
+        val summary = odText(context, "", 9.2f, Color.rgb(84, 72, 60), true).apply {
+            setPadding(dp(4f), dp(4f), dp(4f), dp(3f))
+            maxLines = 2
+        }
+        panel.addView(summary)
+
+        // 筛选行：全部 / 速度 / 加速 / 回復 / 其他（官方白瓷片 + 官方粉色按钮）
+        val filters = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val chips = listOf("全部" to -1, "速度" to 1, "加速" to 2, "回復" to 3, "其他" to 0)
+        val listRef = arrayOfNulls<ListView>(1)
+        fun updateHeader() {
+            val sp = engine.skillPt
+            val counts = IntArray(4) { engine.learnedSkillCount(it) }
+            title.text = "技能習得　SP $sp　已習得 ${engine.learnedSkillIds().size}"
+            summary.text = "速度 ${counts[1]} / 加速 ${counts[2]} / 回復 ${counts[3]} / 其他 ${counts[0]}　支援卡固有116 按已習得技能數生效"
+            listRef[0]?.invalidateViews()
+        }
+        for ((label, value) in chips) {
+            val selected = skillFilter == value
+            val chip = FrameLayout(context).apply {
+                isClickable = true
+                setOnClickListener {
+                    skillFilter = value
+                    val list = listRef[0] ?: return@setOnClickListener
+                    val filtered = filterSkills()
+                    val ad = SkillRowAdapter(context, filtered, engine) { sk ->
+                        if (engine.isSkillLearned(sk.id)) {
+                            Toast.makeText(context, "已習得：${sk.name}", Toast.LENGTH_SHORT).show()
+                        } else if (engine.skillPt >= sk.cost) {
+                            if (engine.learnSkill(sk.id)) {
+                                refresh()
+                                updateHeader()
+                            }
+                        } else {
+                            Toast.makeText(context, "SP不足：需要 ${sk.cost}，当前 ${engine.skillPt}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    skillAdapter = ad
+                    list.adapter = ad
+                    // 刷新筛选按钮选中态
+                    buildSkillOverlay()
+                }
+            }
+            chip.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(odOfficial(context, if (selected) "home_utx_btn_s_04_sl.png" else "home_utx_btn_home_sub_02.png"))
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            chip.addView(odText(context, label, 10.5f, if (selected) Color.WHITE else Color.rgb(72, 60, 72), true).apply {
+                gravity = Gravity.CENTER
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            filters.addView(chip, LinearLayout.LayoutParams(0, dp(34f), 1f).apply {
+                leftMargin = dp(2f); rightMargin = dp(2f)
+            })
+        }
+        panel.addView(filters, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(3f)
+        })
+
+        val list = ListView(context).apply {
+            divider = null
+            setSelector(android.R.color.transparent)
+            setCacheColorHint(Color.TRANSPARENT)
+            setBackgroundColor(Color.TRANSPARENT)
+            clipToPadding = false
+            setPadding(0, dp(4f), 0, dp(4f))
+        }
+        listRef[0] = list
+        val ad = SkillRowAdapter(context, filterSkills(), engine) { sk ->
+            if (engine.isSkillLearned(sk.id)) {
+                Toast.makeText(context, "已習得：${sk.name}", Toast.LENGTH_SHORT).show()
+            } else if (engine.skillPt >= sk.cost) {
+                if (engine.learnSkill(sk.id)) {
+                    refresh()
+                    updateHeader()
+                }
+            } else {
+                Toast.makeText(context, "SP不足：需要 ${sk.cost}，当前 ${engine.skillPt}", Toast.LENGTH_SHORT).show()
+            }
+        }
+        skillAdapter = ad
+        list.adapter = ad
+        panel.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        updateHeader()
+    }
+
+    private fun filterSkills(): List<SkillItem> {
+        val f = skillFilter
+        val base = skillCatalog.sortedWith(compareBy<SkillItem> { engine.isSkillLearned(it.id) }.thenBy { it.cost }.thenBy { it.id })
+        return if (f < 0) base else base.filter { it.kind == f }
+    }
+
     private fun buildFooter() {
         footerRow.removeAllViews()
         val items = listOf(
             Cmd("single_utx_btn_rest_main_00.png", "休息", "体力+20 幹勁+1") { engine.rest(); refresh() },
             Cmd("single_utx_btn_play_main_00.png", "外出", "体力+10 幹勁+1") { engine.outing(); refresh() },
             Cmd("single_utx_btn_raceentry_main_00.png", "目標比賽", "槽+4 SP+15") { engine.race(); refresh() },
-            Cmd("single_utx_btn_skillget_main_00.png", if (engine.forceSuccess) "必成ON" else "必成OFF", "演示開關") {
-                engine.toggleForceSuccess(); refresh()
-            },
+            Cmd("single_utx_btn_skillget_main_00.png", "技能", "SP ${engine.skillPt}") { openSkillOverlay() },
             Cmd("single_utx_btn_next_main_00.png", "返回", "大廳") { onExit() }
         )
         for (cmd in items) {
@@ -372,5 +543,98 @@ class Scenario15View(
                     leftMargin = dp(2f); rightMargin = dp(2f)
                 })
         }
+    }
+}
+
+/** 技能列表行：官方白瓷片底板 + 官方 CDN 技能图标（catalog/skill/*.webp） */
+private class SkillRowAdapter(
+    private val ctx: Context,
+    private val items: List<SkillItem>,
+    private val engine: Scenario15Engine,
+    private val onLearn: (SkillItem) -> Unit,
+) : BaseAdapter() {
+    override fun getCount(): Int = items.size
+    override fun getItem(position: Int): Any = items[position]
+    override fun getItemId(position: Int): Long = items[position].id.toLong()
+
+    override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup?): View {
+        val d = ctx.resources.displayMetrics.density
+        val sk = items[position]
+        val learned = engine.isSkillLearned(sk.id)
+        val row = FrameLayout(ctx)
+        row.minimumHeight = (58f * d).toInt()
+        row.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(ctx, "home_utx_btn_home_sub_00.png"))
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+        row.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odAsset(ctx, sk.iconAsset))
+        }, FrameLayout.LayoutParams((46f * d).toInt(), (46f * d).toInt(), Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            leftMargin = (8f * d).toInt()
+        })
+
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        col.addView(TextView(ctx).apply {
+            text = sk.name
+            textSize = 11f
+            setTextColor(Color.rgb(58, 46, 38))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+        })
+        col.addView(TextView(ctx).apply {
+            text = sk.desc.replace("\n", " ")
+            textSize = 8.2f
+            setTextColor(Color.rgb(104, 94, 84))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+            setPadding(0, (2f * d).toInt(), 0, 0)
+        })
+        row.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
+            leftMargin = (60f * d).toInt(); rightMargin = (70f * d).toInt()
+        })
+
+        val badge = TextView(ctx).apply {
+            text = if (learned) "已習得" else "SP ${sk.cost}"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = 8f * d
+                setColor(when {
+                    learned -> Color.rgb(62, 152, 86)
+                    engine.skillPt >= sk.cost -> Color.rgb(84, 132, 198)
+                    else -> Color.rgb(166, 170, 178)
+                })
+            }
+            setPadding((6f * d).toInt(), (3f * d).toInt(), (6f * d).toInt(), (3f * d).toInt())
+        }
+        row.addView(badge, FrameLayout.LayoutParams((58f * d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = (8f * d).toInt()
+        })
+
+        val kind = TextView(ctx).apply {
+            text = sk.kindLabel
+            textSize = 7.8f
+            setTextColor(Color.rgb(128, 116, 106))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        row.addView(kind, FrameLayout.LayoutParams((58f * d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.BOTTOM).apply {
+            rightMargin = (8f * d).toInt(); bottomMargin = (5f * d).toInt()
+        })
+
+        row.isClickable = true
+        row.setOnClickListener { onLearn(sk) }
+        return row
     }
 }
