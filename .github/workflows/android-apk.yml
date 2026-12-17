@@ -58,17 +58,28 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.23.apk
-          ls -lh uma-bridge-v0.23.apk
-          sha256sum uma-bridge-v0.23.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.24.apk
+          ls -lh uma-bridge-v0.24.apk
+          sha256sum uma-bridge-v0.24.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.23
-          name: "Uma Bridge v0.23（Android debug APK）"
+          tag_name: app-v0.24
+          name: "Uma Bridge v0.24（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
+            - v0.24 实装日服剧本 15「朋、史解き ―午式駿大祭―」机制（点击大厅「育成」进入）：
+              · 数据来自日服 2.33.5 master.mdb（sha256 段见界面，single_mode_15_* 共 11 表 + text_data 官方演目/教诲名）
+              · 5 演目：流鏑馬(速)/神旗争奪戦(耐)/納舞(力)/大曳神輿(根)/飛駆(智)；演目 Lv 1..10、演目槽 0..5
+              · 演目槽：普通训练成功对应演目 +1；休息/外出最低演目 +1；目标比赛最低演目 +4（逐次分摊）
+              · 演目稽古：槽满/合宿/URA 转排练；成功 Lv+1 并清槽（合宿不升不清）；失败无收益、Lv/槽不变
+              · 训练两层公式：下层基础值 + 上层剧本乘区（友情/训练效果/主获得/副获得/SP训练/演目全五维+10/上限裁切）
+              · 教诲 101–501 与转成 601–1001；点演目【改派】可轮换 5 教诲槽；默认转成 101→601、201→701、301→901、401→1001、501→801
+              · 进度发表会 T24/T48/T68（5 演目达 3/5/6 为大成功，否则成功）发放五维/SP/训练 Lv/永久加成
+              · 合宿 T13–16 / T37–40 / T61–64（T16/T40/T64 全演目 Lv+1）；URA 决赛 T73–78（本番演出 体力+30/干劲+1/失败率-100%）
+              · 育成终了按三场是否全大成功发大成功/成功奖励；界面为原生 Canvas 自绘，无 WebView
+              · 简化：无支援卡编组/分布；每训练位按 1 名演目担当参与；稽古视作友情训练、5 种卡类型齐全；比赛不模拟具体赛事
             - v0.23 启动画面改为纯自研 GL 管线播放（修复 ColorOS 16 / Android 16 上 MediaPlayer+TextureView 闪退）：
               · 启动动画：官方 title_movie_02.usm 解密后的 H.264 离线转成 801 帧 540×1200 JPEG（24fps，33.37s）打包为 assets/ui/title_frames/f000..f800.jpg
               · 直接由现有 GLES 3.0 渲染器逐帧上传纹理并全屏 center-crop 播放（基于手机单调时钟控制 24fps / 33.375s），全程不创建 TextureView / MediaPlayer / SurfaceTexture
@@ -104,4 +115,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.23.apk
+          files: uma-bridge-v0.24.apk

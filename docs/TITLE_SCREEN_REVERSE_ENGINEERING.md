@@ -70,3 +70,7 @@
   - 音频：`snd_bgm_title_02` 用流密钥解出 WAV 后转 48kHz/16bit/stereo 裸 PCM `assets/ui/title_bgm.pcm`（20.7MB，107.99s 循环），
     用 `AudioTrack`（MODE_STREAM）在独立线程流式写入，不经过 MediaPlayer。
 - 启动动画播完 / 点屏跳过 → 静态标题 KV；点 TAP TO START → 3D 大厅并停止 BGM；切后台/锁屏时暂停音频与动画时钟。
+
+## 待办（v0.24 起暂缓）
+- 用户反馈 v0.23 启动加载顺序不对，且所用 title_movie_02 疑似旧版/台服动画（日服当前 5.5 周年、2.33.5 master 已出剧本 15）。
+- 需核对日服 2.33.5 官方启动顺序（splash KV / Cygames logo / 标题页 / 开场动画触发时机）与当前标题画面资源后重做；v0.24 先实装剧本 15 机制。

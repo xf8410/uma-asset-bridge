@@ -20,6 +20,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import cn.uma.bridge.game.Scenario15Data
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -34,7 +35,7 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Uma Bridge v0.23 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
+ * Uma Bridge v0.24 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
  *  - 启动画面：官方 title_movie_02.usm 解码后的 801 帧 JPEG（540×1200@24fps，33.37s）直接在 GL 纹理管线里逐帧播放，
  *    全程不使用 TextureView / MediaPlayer / SurfaceTexture；标题 BGM 为官方 title_bgm PCM 经 AudioTrack 循环播放
@@ -47,6 +48,9 @@ class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: UiRenderer
     private lateinit var hint: TextView
+    private lateinit var root: FrameLayout
+    private var trainingView: Scenario15View? = null
+    private var scenario15Data: Scenario15Data? = null
     private var bgm: BgmPlayer? = null
     private var bgmStarted = false
 
@@ -86,7 +90,7 @@ class MainActivity : Activity() {
             visibility = android.view.View.GONE // 启动动画播放期间隐藏
         }
 
-        val root = FrameLayout(this)
+        root = FrameLayout(this)
         root.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(hint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = (resources.displayMetrics.density * 96).toInt()
@@ -103,6 +107,36 @@ class MainActivity : Activity() {
 
         setContentView(root)
         bgm = BgmPlayer()
+    }
+
+    /** 打开剧本 15「朋、史解き ―午式駿大祭―」机制实装界面 */
+    private fun openScenario15() {
+        if (trainingView != null) return
+        try {
+            val data = scenario15Data ?: Scenario15Data.load(this).also { scenario15Data = it }
+            val v = Scenario15View(this, data) { closeScenario15() }
+            trainingView = v
+            try { hint.visibility = android.view.View.GONE } catch (_: Throwable) {}
+            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "剧本 15 加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun closeScenario15() {
+        val v = trainingView ?: return
+        trainingView = null
+        try { root.removeView(v) } catch (_: Throwable) {}
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (trainingView != null) {
+            closeScenario15()
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     /** 启动动画自然播放完毕（GL 线程回调） */
@@ -213,7 +247,7 @@ class MainActivity : Activity() {
             desX >= 590f && desX <= 1080f && desY >= 1440f && desY <= 1730f
         }
         if (hitTr) {
-            Toast.makeText(this, "育成（下一步接入）", Toast.LENGTH_SHORT).show()
+            openScenario15()
             return
         }
         // 底栏 5 槽（v0.12 底部锚定：距底 190 设计像素内）
