@@ -256,7 +256,7 @@ class MainActivity : Activity() {
             val trainee = charaCatalog?.firstOrNull { it.id == selectedCharaId }?.name ?: "スペシャルウィーク"
             val deckLabel = "官方支援卡 ${selectedDeck.size}/6 张全解锁"
             val deckEffects = selectedDeck.mapNotNull { supportEffectMap?.get(it) }
-            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis(), deckEffects, skillCatalog ?: emptyList())
+            val v = Scenario15View(this, data, { closeScenario15() }, trainee, deckLabel, System.currentTimeMillis(), deckEffects, skillCatalog ?: emptyList(), selectedCharaId)
             trainingView = v
             try { hint.visibility = View.GONE } catch (_: Throwable) {}
             root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))

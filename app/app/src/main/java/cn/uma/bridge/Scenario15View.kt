@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.PorterDuff
-import android.graphics.drawable.GradientDrawable
 import android.graphics.PorterDuffColorFilter
 import android.text.TextUtils
 import android.view.Gravity
@@ -36,13 +35,15 @@ class Scenario15View(
     initialSeed: Long = System.currentTimeMillis(),
     private val deckEffects: List<cn.uma.bridge.game.SupportEffect> = emptyList(),
     private val skillCatalog: List<SkillItem> = emptyList(),
+    private val traineeId: Int = 0,
 ) : FrameLayout(context) {
 
     private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel, deckEffects, skillCatalog)
-    private var skillOverlay: View? = null
+    private var skillOverlay: FrameLayout? = null
     private var skillHeaderTv: TextView? = null
     private var skillAdapter: SkillRowAdapter? = null
     private var skillFilter: Int = -1
+    private var hallSaved: Boolean = false
     private val scroll = ScrollView(context)
     private val midCol = LinearLayout(context)
     private val statusBox = LinearLayout(context)
@@ -328,9 +329,18 @@ class Scenario15View(
         })
 
         if (engine.finished) {
+            if (!hallSaved) {
+                val sc = engine.ratingScore()
+                val (rk, ic) = cn.uma.bridge.game.HallStore.rankFor(sc)
+                cn.uma.bridge.game.HallStore.add(context, cn.uma.bridge.game.HallRecord(
+                    traineeId, traineeName, rk, ic, sc, System.currentTimeMillis(), engine.isAllGreat()
+                ))
+                hallSaved = true
+                engine.log("殿堂登録：${traineeName}（$rk / $sc）")
+            }
             midCol.addView(odText(
                 context,
-                "育成結束 · ${if (engine.isAllGreat()) "大成功" else "成功"}　三場發表會：${engine.checkPointStates().joinToString(" / ") { if (it == 1) "大成功" else if (it == 0) "成功" else "未到" }}",
+                "育成結束・殿堂登録済み · ${if (engine.isAllGreat()) "大成功" else "成功"}　三場發表會：${engine.checkPointStates().joinToString(" / ") { if (it == 1) "大成功" else if (it == 0) "成功" else "未到" }}",
                 11f, Color.WHITE, true
             ).apply {
                 gravity = Gravity.CENTER
@@ -338,7 +348,8 @@ class Scenario15View(
                 background = odRounded(Color.rgb(226, 132, 62), 0, 0f, 10f, resources.displayMetrics.density)
                 isClickable = true
                 setOnClickListener {
-                    engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects)
+                    engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects, skillCatalog)
+                    hallSaved = false
                     refresh()
                 }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -546,7 +557,7 @@ class Scenario15View(
     }
 }
 
-/** 技能列表行：官方白瓷片底板 + 官方 CDN 技能图标（catalog/skill/*.webp） */
+/** 技能列表行：官方白瓷片底板 + 官方 CDN 技能图标（catalog/skill/<icon_id>.webp） */
 private class SkillRowAdapter(
     private val ctx: Context,
     private val items: List<SkillItem>,

@@ -791,11 +791,19 @@ class OfficialScenarioSelectView(
         val top = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
-        val logo = ImageView(context).apply {
+        // 官方剧本大主视觉（vol039 single/banner/bnr_chara_big_015）+ 官方大 logo（bnr_015）
+        val key = FrameLayout(context)
+        key.addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageBitmap(odOfficial(context, "scenario15_logo.png"))
-        }
-        top.addView(logo, FrameLayout.LayoutParams(odCtx(context, 190f), odCtx(context, 190f), Gravity.CENTER))
+            setImageBitmap(odOfficial(context, "scenario15_keyvisual.webp"))
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        key.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "scenario15_logo_l.webp"))
+        }, FrameLayout.LayoutParams(odCtx(context, 150f), odCtx(context, 150f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = odCtx(context, 2f)
+        })
+        top.addView(key, FrameLayout.LayoutParams(odCtx(context, 252f), odCtx(context, 252f), Gravity.CENTER))
         val leftArrow = ImageView(context).apply {
             setImageBitmap(odOfficial(context, "common_utx_btn_arrow_m_00.png"))
             rotation = 180f

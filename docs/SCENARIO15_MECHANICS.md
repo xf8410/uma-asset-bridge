@@ -70,7 +70,7 @@
 
 ### 页面（不再使用深色自绘 PrepView / CatalogPageView / DeckBuildView）
 - 「強化編成」：官方教室背景 `ui/official/bg_classroom.jpg`（资源卷 028 `bg/bg_0001_06130`）+ 官方菜单卡片 + 官方图标，入口 `OfficialHubView`。
-- 「シナリオ選択」：官方剧本 15 竖版背景 `bg_scenario15.jpg`（资源卷 028 `bg/vertical_bg_0152_00130`）+ 官方剧本 logo `scenario15_logo.png`（资源卷 039 `single/thumb/single_scenario_thumb_015`）+ 官方 text_data[120] 剧本说明文。
+- 「シナリオ選択」：官方剧本 15 竖版背景 `bg_scenario15.jpg`（资源卷 028 `bg/vertical_bg_0152_00130`）+ 官方剧本大主视觉 `scenario15_keyvisual.webp`（资源卷 039 `single/banner/bnr_chara_big_015`，1024×1024 含角色群像）+ 官方大 logo `scenario15_logo_l.webp`（`single/banner/bnr_015`）；小缩略图 `scenario15_logo.png` 仅用于列表/确认页 54dp 图标+ 官方 text_data[120] 剧本说明文。
 - 「育成ウマ娘選択」：官方绿色 header bar `teambuilding_utx_frm_teambuilding_name_bg_03.png`、白色面板、继承 1/2 槽位、175 马娘官方图鉴网格选择。
 - 「サポートカード編成」：官方教室背景、白色面板、官方绿色 bar `デッキ1`、2×3 官方完整卡面 `catalog/support_card/<id>.webp`（由资源卷 035/036 `tex_support_card_*` 1350×1800 官方原图缩至 300×400）、官方属性图标 `common_utx_ico_charastatus_0..4`、官方 SSR/SR 渐变边框 `tex_supportcard_bg_ssr/sr`；底部「リセット」「おまかせ編成」「次へ」。
 - 「サポートカード一覧」：官方风格白色面板 + 4 列卡面网格 + 官方排序按钮 + 底部说明（含官方固有描述）+ 戻る/決定；不再使用深色自绘 4 列图标页。

@@ -696,6 +696,11 @@ class Scenario15Engine(
         }
     }
 
+    /** 终局评价分：五维合计×1.1 + 已习得技能加权（仅用于殿堂登录/评价显示）。 */
+    fun ratingScore(): Int = (stats.sum() * 1.1f).toInt() + learnedSkillIds.size * 150
+
+    fun finalStats(): List<Int> = stats.toList()
+
     private fun finishCareer() {
         val allGreat = checkPointResults.all { it == 1 }
         val resultKey = if (allGreat) "great_success" else "success"

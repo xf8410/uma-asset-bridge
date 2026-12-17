@@ -19,6 +19,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import cn.uma.bridge.game.CharaItem
+import cn.uma.bridge.game.HallRecord
+import cn.uma.bridge.game.HallStore
 import cn.uma.bridge.game.SupportEffect
 import cn.uma.bridge.game.SupportItem
 import kotlin.math.roundToInt
@@ -644,36 +646,66 @@ class OfficialHubView(
         mount(root)
     }
 
-    /** 截图 15：殿堂賽馬娘一覧（5 列头像奖章 + ランク + 分数） */
+    /** 截图 15：殿堂賽馬娘一覧（只显示育成结束登录的赛马娘；初始为空） */
     private fun showHallList() {
+        val records = HallStore.load(context)
         val (root, content) = shell(null, { showHallMenu() })
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
             background = odRounded(0xEFFFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
         }
-        val head = odText(context, "殿堂賽馬娘一覧", 15f, Color.WHITE, true).apply {
-            setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
-            background = odRounded(Color.rgb(66, 132, 208), 0, 0f, 8f, resources.displayMetrics.density)
+        // 官方色板 sprite 染蓝 + 白字标题（同游戏蓝色标题牌）
+        val head = FrameLayout(context)
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(Color.rgb(66, 132, 208), PorterDuff.Mode.SRC_IN)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        head.addView(odText(context, "殿堂賽馬娘一覧", 15f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        panel.addView(head, LinearLayout.LayoutParams(dp(156f), dp(36f)))
+
+        if (records.isEmpty()) {
+            val empty = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(16f), dp(30f), dp(16f), dp(30f))
+            }
+            empty.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                alpha = 0.55f
+                setImageBitmap(odOfficial(context, "home_utx_ico_home_umamusume_09.png"))
+            }, LinearLayout.LayoutParams(dp(84f), dp(84f)))
+            empty.addView(odText(context, "殿堂賽馬娘はまだいません", 14f, Color.rgb(84, 74, 64), true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10f), 0, dp(4f))
+            })
+            empty.addView(odText(context, "育成を完了すると、ここに殿堂登録されます", 10.5f, Color.rgb(130, 118, 108), false).apply {
+                gravity = Gravity.CENTER
+            })
+            panel.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        } else {
+            val grid = GridView(context).apply {
+                numColumns = 5
+                stretchMode = GridView.STRETCH_COLUMN_WIDTH
+                horizontalSpacing = dp(4f)
+                verticalSpacing = dp(6f)
+                setPadding(0, dp(6f), 0, dp(4f))
+                clipToPadding = false
+                setSelector(android.R.color.transparent)
+                setCacheColorHint(Color.TRANSPARENT)
+                setBackgroundColor(Color.TRANSPARENT)
+            }
+            grid.adapter = HubHallGridAdapter(records, charaList) { rec ->
+                val c = charaList.firstOrNull { it.id == rec.charaId }
+                Toast.makeText(context, "${c?.name ?: rec.name}　${rec.rank}　${rec.score}", Toast.LENGTH_SHORT).show()
+            }
+            panel.addView(grid, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        panel.addView(head, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        val grid = GridView(context).apply {
-            numColumns = 5
-            stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            horizontalSpacing = dp(4f)
-            verticalSpacing = dp(6f)
-            setPadding(0, dp(6f), 0, dp(4f))
-            clipToPadding = false
-            setSelector(android.R.color.transparent)
-            setCacheColorHint(Color.TRANSPARENT)
-            setBackgroundColor(Color.TRANSPARENT)
-        }
-        grid.adapter = HubCharaGridAdapter(charaList, hall = true) { c ->
-            Toast.makeText(context, "${c.name} 殿堂", Toast.LENGTH_SHORT).show()
-        }
-        panel.addView(grid, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        foot.addView(odText(context, "登録數 ${charaList.size}/${charaList.size}", 10f, Color.rgb(255, 255, 255), true).apply {
+        foot.addView(odText(context, "登録數 ${records.size}", 10f, Color.rgb(255, 255, 255), true).apply {
             setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
         })
         foot.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -777,10 +809,6 @@ private class HubCharaGridAdapter(
             box.addView(ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setImageBitmap(odAsset(ctx, c.icon))
-                background = GradientDrawable().apply {
-                    cornerRadius = 5f * d
-                    setColor(Color.rgb(255, 250, 242))
-                }
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
                 val ins = (2f * d).toInt(); setMargins(ins, ins, ins, ins)
             })
@@ -831,6 +859,104 @@ private class HubCharaGridAdapter(
             setPadding(0, (2f * d).toInt(), 0, 0)
             if (hall) setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        return col
+    }
+}
+
+/** 殿堂赛马娘卡片：官方圆角底板(single frm_status_chara) + 官方色板(rank/编号) + 官方 statusrank 图标 */
+private class HubHallGridAdapter(
+    private val records: List<HallRecord>,
+    private val chars: List<CharaItem>,
+    private val onClick: (HallRecord) -> Unit,
+) : BaseAdapter() {
+    override fun getCount(): Int = records.size
+    override fun getItem(position: Int): Any = records[position]
+    override fun getItemId(position: Int): Long = records[position].date
+
+    private val pastels = intArrayOf(
+        0xFFE7E4FF.toInt(), 0xFFD9F0FF.toInt(), 0xFFFFE3F0.toInt(), 0xFFFFF1D6.toInt(), 0xFFE0F8E8.toInt()
+    )
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+        val ctx = parent!!.context
+        val r = records[position]
+        val c = chars.firstOrNull { it.id == r.charaId }
+        val d = ctx.resources.displayMetrics.density
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            isClickable = true
+            setOnClickListener { onClick(r) }
+        }
+        val box = FrameLayout(ctx)
+        box.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(ctx, "single_utx_frm_status_chara_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(pastels[(r.charaId + r.charaId / 7) % pastels.size], PorterDuff.Mode.SRC_IN)
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageBitmap(odAsset(ctx, c?.icon ?: ""))
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
+            val ins = (3f * d).toInt(); setMargins(ins, ins, ins, ins)
+        })
+        // 顶部评价缎带（官方色板 tint 橙 + 白字）
+        val rankBox = FrameLayout(ctx)
+        rankBox.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(ctx, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(Color.rgb(238, 138, 60), PorterDuff.Mode.SRC_IN)
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        rankBox.addView(TextView(ctx).apply {
+            text = r.rank
+            textSize = 8.2f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.addView(rankBox, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (18f * d).toInt(), Gravity.TOP).apply {
+            leftMargin = (2f * d).toInt(); rightMargin = (2f * d).toInt(); topMargin = (2f * d).toInt()
+        })
+        // 底部角色编号胶囊
+        val idBox = FrameLayout(ctx)
+        idBox.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(ctx, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(0xCC2A3448.toInt(), PorterDuff.Mode.SRC_IN)
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        idBox.addView(TextView(ctx).apply {
+            text = "${r.charaId}"
+            textSize = 7.6f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.addView(idBox, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (16f * d).toInt(), Gravity.BOTTOM).apply {
+            leftMargin = (4f * d).toInt(); rightMargin = (4f * d).toInt(); bottomMargin = (2f * d).toInt()
+        })
+        col.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (82f * d).toInt()))
+        // 底部一行：官方 statusrank 图标 + 评价值
+        val bottom = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        bottom.addView(ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(ctx, "rankicon_utx_ico_statusrank_%02d.png".format(r.rankIcon)))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (18f * d).toInt()))
+        bottom.addView(TextView(ctx).apply {
+            text = " ${r.score}"
+            textSize = 8.5f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+            setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
+        })
+        col.addView(bottom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (2f * d).toInt()
+        })
         return col
     }
 }
