@@ -235,8 +235,8 @@ class Scenario15Engine(
         }
         if (isUraTurn() && keiko) hpDelta += data.finalsAct.vital
 
-        // 官方失败率公式（对应 umasim calc_training_failure_rate）：
-        // x0 = single_mode_training.failure_rate / 10（按训练位与当前等级）
+        // 社区拟合失败率公式（umaai-next/umasim calc_training_failure_rate，源码自述粗略拟合；非官方公式）：
+        // x0 = single_mode_training.failure_rate / 10（按演目顺序 速度101/耐力105/力量102/根性103/智力106 与当前等级）
         // base = (!(体力 < x0)) ? 0 : clamp((100 - 体力) * (x0 - 体力) / 40, 0, 99)
         // final = base * (100 - scenarioDrop) / 100；URA 本番 / 不屈阈值 令 drop=100；编成支援卡 fail_rate_drop 暂未建模=0
         val failRate: Float = if (forceSuccess) 0f else {

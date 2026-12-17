@@ -40,7 +40,7 @@
 - 继承仅选择 2 名马娘并记录，不结算相性/因子/初始属性；序盘 T1–T2 引导剧情直接跳过到 T3。
 - 目标比赛不模拟具体赛程与名次，仅发放 SP+15 / 粉丝+5000 / 最低演目槽 +4 次分摊；休息 +20 体力，外出 +10 体力/干劲+1。
 - 不模拟自选比赛、友人外出、疾病、事件选项、技能灵感/技能购买。
-- **失败率/成功率**（v0.25 已改为官方公式）：`x0 = single_mode_training.failure_rate / 10`（普通按训练位 101/102/103/105/106 训练 Lv1–5；稽古按 5101–5105 演目 Lv1–10）；`base = 体力 < x0 ? clamp((100-体力)*(x0-体力)/40, 0, 99) : 0`；`final = base * (100 - scenarioDrop) / 100`，URA 本番与 901「不屈」体力阈值令 drop=100；成功率为 `100 - 失败率`。支援卡 `fail_rate_drop` / 良/恶训练员 ±2 尚未建模。
-- **随机数**：`Scenario15Engine(data, seed, ...)` 用 `java.util.Random(seed)` 单一 PRNG 流；每次训练记录骰子 `rng.nextInt(10000)/100` 与失败率/成功率；追加稽古也走同一流；种子在界面日志显示，同种子可复现。
+- **失败率/成功率**（v0.25.1 修正映射）：`x0 = single_mode_training.failure_rate / 10`（普通按演目顺序 速度101/耐力105/力量102/根性103/智力106 训练 Lv1–5；稽古按 5101–5105 演目 Lv1–10）；`base = 体力 < x0 ? clamp((100-体力)*(x0-体力)/40, 0, 99) : 0`；`final = base * (100 - scenarioDrop) / 100`，URA 本番与 901「不屈」体力阈值令 drop=100；成功率为 `100 - 失败率`。注意：`single_mode_training.failure_rate` 只提供阈值，二次曲线来自 umaai-next/umasim 的社区拟合式（其源码自述「粗略拟合」），并非官方公式；支援卡 `fail_rate_drop` / 良恶训练员 ±2 / 大失败双掷与 `training_fail` 事件尚未建模。
+- **随机数**：`Scenario15Engine(data, seed, ...)` 用 `java.util.Random(seed)` 单局单一 PRNG 流（时间戳种子，入场/再来一局重取）；每次训练记录骰子 `rng.nextInt(10000)/100` 与失败率/成功率；追加稽古也走同一流；种子在界面日志显示，同种子可复现。这是替代实现，官方客户端 PRNG 算法/调用顺序不在 master/CDN 中，未对齐。
 - 剧本开始前流程（v0.25）：育成入口 → 剧本确认 → 担当马娘（175 全解锁，官方 `chara/chrXXXX/chr_icon_XXXX`）→ 支援卡编成 6 张（572 全解锁，官方 `supportcard/supportXXXXX/support_card_s_XXXXX`）→ 继承（简化：仅选 2 名，不结算相性/因子）→ 开始剧本 15。界面用原生 Android View + 官方 PNG，不再用 Canvas 画卡片/图标。
 - 教诲转成按默认预设自动配对；游戏内由玩家自选配对，机制上任意 2+3 组合可换成表驱动参数。
