@@ -355,7 +355,7 @@ class Scenario15View(
             gravity = Gravity.CENTER_VERTICAL
         }
         // 资源卷 041：官方 5 个训练圆形底 singlemode_base_training_01..05 + 官方 on/off 图标 001xx
-        val iconIds = intArrayOf(101, 105, 102, 103, 106)
+        val iconIds = intArrayOf(1, 5, 2, 3, 6)
         for (i in 0 until 5) {
             val act = engine.acts[i]
             val def = data.acts[i]
