@@ -58,18 +58,18 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.36.apk
-          ls -lh uma-bridge-v0.36.apk
-          sha256sum uma-bridge-v0.36.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.37.apk
+          ls -lh uma-bridge-v0.37.apk
+          sha256sum uma-bridge-v0.37.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.36
-          name: "Uma Bridge v0.36（Android debug APK）"
+          tag_name: app-v0.37
+          name: "Uma Bridge v0.37（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.36 按实机训练画面重排结构与样式：全宽蓝色标题条 + 回合日历/阶段目标/体力干劲 HUD、演目稽古粉色缎带 + 粉色演目表头、属性 +gain 粉色气泡 + 青绿表头/官方白色属性图标/スキルPt 独立列、失败率官方蓝色气泡、官方 5 训练圆底 + on/off 图标、白色官方胶囊底栏（休息/外出/目標比賽/スキル/ログ/戻る）
+            - v0.37 剧本15「朋、史解き　―午式駿大祭―」训练主画面完全改用剧本15专属 singlemodescenariofesta 官方素材（演目栏/演目稽古粉带/流鏑馬等5演目/决定箭头/粉色气块/+gain/官方属性图标+排名徽章/失败率气泡/底栏），删除歌姬杯 live 与通用拼料，版式对齐官网实机截图
             - v0.35 从资源卷 041（uianimation Flash）提取官方训练 HUD 素材并接入育成画面：5 个官方训练圆形底 singlemode_base_training_01..05、官方训练 on/off 图标、官方属性圆图标 utx_ico_charastatus_l_00..04、官方干劲徽章 utx_ico_motivation_l_00..04、官方白色属性表头图标 utx_ico_trainingcut_status_00..04、官方回合日历底板 chr_training_turn_bg_<马娘ID>（136 张全量）、官方 終了 文字图等；演目列表/属性栏/训练按钮/底栏改用上述官方素材
             - v0.34 支援卡片一覧（编成选择卡页）改为官方 5 列紧凑卡列表：官方卡面/稀有度框、SSR/属性图标、◆◆◆◆+Lv50、持有數/篩選/降序状态条：
             - 殿堂赛马娘改为仅显示育成结束后登录的记录（初始为空），殿堂卡片改用官方 rank 图标与圆角底板；シナリオ選択改用官方大主视觉 bnr_chara_big_015 + 大 logo bnr_015：
@@ -138,4 +138,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.36.apk
+          files: uma-bridge-v0.37.apk

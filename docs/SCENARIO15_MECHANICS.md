@@ -129,3 +129,10 @@
 - 训练按钮上方增加官方语音气泡 `single_utx_frm_turncount_balloon_00_sl` 染蓝显示「失敗率 N%」
 - 训练按钮改大（46dp 圆底 + 34dp 官方 on/off 图标 + 官方胶囊标签）
 - 底栏改为官方白色胶囊 `common_utx_btn_skill_base_00_sl`（休息为绿色）+ 官方文字图 play/raceentry/skillget + 官方白色方钮ログ，同实机底部白钮排版
+
+
+## v0.37 训练主画面（剧本15专属 UI）
+
+- 剧本 15 对应资源代码 **festa**：`singlemodescenariofesta` 图集 112 个 sprite（`utx_ico_festa_act_01..05` 五演目、`utx_txt_festa_training_00` 演目稽古、`utx_frm_festa_training_turn_bg_00` 回合卡、`utx_frm_festa_training_target_bg_00` 粉色气泡、`utx_frm_festa_act_frame_01_sl` 演目栏、`utx_frm_festa_route_*` 目标条、`utx_frm_festa_act_lv_label_00_sl` 阶段签、`utx_frm_festa_advice_balloon_00` 支援气泡、`utx_eff_festa_rise_arrow_00` 决定箭头等）。
+- `Scenario15View` 按官网实机训练截图重排：顶部回合卡/进度/阶段/目标/体力干劲 → 演目稽古标题带 + 演目横幅 + 左侧演目栏（5 演目 icon/Lv/5 段 diamond）+ 右侧 5 支援圆头像 → 底部 5 训练位（演目稽古态粉色方块 + 官方演目图标 + 決定箭头，其余官方绿圆训练钮）+ 失败率气泡 → +gain 粉色气泡 + 橙字 → 官方蓝头属性条（官方 F〜S 排名徽章 + 数值/上限 + スキルPt 独立列）→ 底栏 戻る/休む/スキル/ログ/メニュー。
+- 不再引用歌姬杯 `live` 的 `utx_ico_performance_l_*` 或通用拼料；所有底板/按钮/图标/文字图均来自 `assets/ui/official/festa_*` 与 `common_*` 官方切片。
