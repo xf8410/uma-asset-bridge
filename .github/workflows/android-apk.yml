@@ -58,18 +58,22 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.21.apk
-          ls -lh uma-bridge-v0.21.apk
-          sha256sum uma-bridge-v0.21.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.22.apk
+          ls -lh uma-bridge-v0.22.apk
+          sha256sum uma-bridge-v0.22.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.21
-          name: "Uma Bridge v0.21（Android debug APK）"
+          tag_name: app-v0.22
+          name: "Uma Bridge v0.22（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.21 修复打开闪退：
+            - v0.22 闪退排查版：
+              · 暂时关闭启动动画与标题 BGM（不创建 TextureView / MediaPlayer，不打开 title_movie / title_bgm）
+              · 只保留修正后的静态标题页（title_kv.jpg 1080×2260 真实宽高比 cover）+ TAP TO START → 3D 主页
+              · 若此版能正常打开，说明闪退来自 MediaPlayer/TextureView 媒体播放链路；下一版改用单 GL 上下文（OES SurfaceTexture）播放
+            - v0.21 修复打开闪退（已回退）：
               · 启动动画播放期间不再同时创建 GLSurfaceView 的 native Surface（glView 初始 GONE），播完/跳过后先隐藏 TextureView 再显示 glView，避免 TextureView + GLSurfaceView 两个 native Surface 同时存活
               · MediaPlayer 的 Surface 改为字段强引用（movieSurface），播完/跳过/错误统一 post 到主线程释放，不在 MediaPlayer 自身回调里同步 release
               · BGM MediaPlayer 改为 prepareAsync；所有 SurfaceTexture / MediaPlayer 回调加 Throwable 保护，失败自动回退静态标题页
@@ -94,4 +98,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.21.apk
+          files: uma-bridge-v0.22.apk
