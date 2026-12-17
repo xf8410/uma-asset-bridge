@@ -136,3 +136,10 @@
 - 剧本 15 对应资源代码 **festa**：`singlemodescenariofesta` 图集 112 个 sprite（`utx_ico_festa_act_01..05` 五演目、`utx_txt_festa_training_00` 演目稽古、`utx_frm_festa_training_turn_bg_00` 回合卡、`utx_frm_festa_training_target_bg_00` 粉色气泡、`utx_frm_festa_act_frame_01_sl` 演目栏、`utx_frm_festa_route_*` 目标条、`utx_frm_festa_act_lv_label_00_sl` 阶段签、`utx_frm_festa_advice_balloon_00` 支援气泡、`utx_eff_festa_rise_arrow_00` 决定箭头等）。
 - `Scenario15View` 按官网实机训练截图重排：顶部回合卡/进度/阶段/目标/体力干劲 → 演目稽古标题带 + 演目横幅 + 左侧演目栏（5 演目 icon/Lv/5 段 diamond）+ 右侧 5 支援圆头像 → 底部 5 训练位（演目稽古态粉色方块 + 官方演目图标 + 決定箭头，其余官方绿圆训练钮）+ 失败率气泡 → +gain 粉色气泡 + 橙字 → 官方蓝头属性条（官方 F〜S 排名徽章 + 数值/上限 + スキルPt 独立列）→ 底栏 戻る/休む/スキル/ログ/メニュー。
 - 不再引用歌姬杯 `live` 的 `utx_ico_performance_l_*` 或通用拼料；所有底板/按钮/图标/文字图均来自 `assets/ui/official/festa_*` 与 `common_*` 官方切片。
+
+
+## v0.38 训练主画面字辈/层级校对（对照官网实机截图）
+
+- 缺件从资源卷 041 的官方 prefab 解码后按原样切片：`festa_ui_header_title.png`（紫灰斜切标题条）、`festa_ui_gain_pink.png`（粉色蝴蝶结 +gain 气泡）、`festa_ui_skillpt_cell.png`（青色スキルPt 单元格）；体力槽改用 `free_utx_gau_stamina_base_00_sl.png` + `free_utx_gau_stamina_00_sl.png` 彩虹渐变。
+- 文字层级：标题 16sp；日历大号回合数字 30.5sp / ターン 10.2sp；进度两行 9.0/11.4sp；目标条 9.8sp；演目栏每行白卡底 + 大号棕色 Lv 12.4sp + 5 格菱形之字演目槽；演目横幅名 16.5sp；训练圆钮属性名 10.2sp / Lv 8.6sp；选中粉色方块演目名 9.2sp / Lv 7.8sp；+gain 12.8sp、橙色加值 16.5sp、属性数值 15.4sp、スキルPt 18sp。
+- 底栏改为官方训练画面：戻る / 绿色 SKIP ▶▶ / 短縮版 / ログ / メニュー；休む・スキル移入メニュー。
