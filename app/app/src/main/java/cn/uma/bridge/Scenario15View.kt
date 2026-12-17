@@ -381,7 +381,7 @@ class Scenario15View(
             sideBody.addView(item, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(35f)))
         }
         sideBody.addView(View(context), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        val goalLv = data.schedule.firstOrNull { it.turn >= engine.turn }?.need_act_level ?: 6
+        val goalLv = data.schedule.firstOrNull { it.turn >= engine.turn }?.needActLevel ?: 6
         val goalLvPill = FrameLayout(context)
         addOfficialFill(goalLvPill, "festa_utx_frm_festa_progress_00_sl.png", Color.rgb(226, 100, 172))
         goalLvPill.addView(tv("目標Lv $goalLv", 7.6f, Color.WHITE), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
