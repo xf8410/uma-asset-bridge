@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var hint: TextView
     private lateinit var root: FrameLayout
     private var trainingView: Scenario15View? = null
+    private var officialView: View? = null
     private var prepView: View? = null
     private var deckBuildView: View? = null
     private var catalogView: CatalogPageView? = null
@@ -136,108 +137,109 @@ class MainActivity : Activity() {
         if (selectedDeck.isEmpty()) selectedDeck = cards.take(6).map { it.id }
     }
 
-    /** 育成入口：剧本开始之前的流程（剧本 15 → 担当马娘 → 支援卡编成 → 继承 → 开始） */
+    private fun closeOfficial() {
+        val v = officialView ?: return
+        officialView = null
+        try { root.removeView(v) } catch (_: Throwable) {}
+    }
+
+    private fun showOfficial(v: View) {
+        val old = officialView
+        officialView = v
+        if (old != null) try { root.removeView(old) } catch (_: Throwable) {}
+        try { hint.visibility = View.GONE } catch (_: Throwable) {}
+        root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    }
+
+    /** 底栏 编组强化 → 官方「強化編成」菜单（サポートカード編成 / 育成） */
+    private fun openHub() {
+        if (trainingView != null) return
+        try {
+            ensureCatalogs()
+            showOfficial(OfficialHubView(
+                this,
+                onOpenDeck = { openOfficialDeck(false) },
+                onOpenTrain = { openScenarioSelect() },
+                onExit = { closeOfficial() },
+            ))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "強化編成加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 主页「育成」→ 官方流程：シナリオ選択 → 育成ウマ娘選択 → サポートカード編成 → 育成開始確認 */
     private fun openPrep() {
-        if (prepView != null || catalogView != null || trainingView != null) return
-        try {
-            ensureCatalogs()
-            val v = PrepView(
-                this, charaCatalog!!, supportCatalog!!, selectedCharaId, selectedDeck, selectedParents,
-                onPickChara = { openCatalog(CatalogPageView.MODE_CHARA, true) },
-                onPickDeck = { openCatalog(CatalogPageView.MODE_SUPPORT, true) },
-                onPickParents = { openCatalog(CatalogPageView.MODE_PARENT, true) },
-                onStart = { startScenario15() },
-                onExit = { closePrep() },
-            )
-            prepView = v
-            try { hint.visibility = View.GONE } catch (_: Throwable) {}
-            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        } catch (t: Throwable) {
-            Toast.makeText(this, "育成准备加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
-        }
+        openScenarioSelect()
     }
 
-    private fun closePrep() {
-        val v = prepView ?: return
-        prepView = null
-        try { root.removeView(v) } catch (_: Throwable) {}
-    }
-
-    /** 底栏「编组强化」：独立的支援卡编成页（非育成准备） */
     private fun openDeckBuild() {
-        if (deckBuildView != null || catalogView != null || trainingView != null || prepView != null) return
+        openHub()
+    }
+
+    private fun openScenarioSelect() {
+        if (trainingView != null) return
         try {
             ensureCatalogs()
-            val v = DeckBuildView(
-                this, supportCatalog!!, selectedDeck,
-                onEditDeck = { openCatalog(CatalogPageView.MODE_SUPPORT, false, true) },
-                onExit = { closeDeckBuild() },
-            )
-            deckBuildView = v
-            try { hint.visibility = View.GONE } catch (_: Throwable) {}
-            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            showOfficial(OfficialScenarioSelectView(
+                this,
+                onBack = { openHub() },
+                onNext = { openTraineeSelect() },
+            ))
         } catch (t: Throwable) {
-            Toast.makeText(this, "编组强化加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "シナリオ選択加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun closeDeckBuild() {
-        val v = deckBuildView ?: return
-        deckBuildView = null
-        try { root.removeView(v) } catch (_: Throwable) {}
-    }
-
-    private fun openCatalog(mode: Int, returnToPrep: Boolean, returnToDeck: Boolean = false) {
+    private fun openTraineeSelect() {
+        if (trainingView != null) return
         try {
             ensureCatalogs()
-            if (catalogView != null) {
-                val old = catalogView!!
-                catalogView = null
-                root.removeView(old)
-            }
-            if (!returnToPrep) closePrep()
-            catalogReturnToPrep = returnToPrep
-            catalogReturnToDeck = returnToDeck
-            val v = CatalogPageView(
-                this, mode, charaCatalog!!, supportCatalog!!,
-                selectedCharaId, selectedDeck, selectedParents,
-                onBack = { handleCatalogClose() },
-                onCharaPicked = { id -> selectedCharaId = id; handleCatalogClose() },
-                onDeckChanged = { list -> selectedDeck = list },
-                onParentsChanged = { list -> selectedParents = list },
-                onDone = { handleCatalogClose() },
-            )
-            catalogView = v
-            try { hint.visibility = View.GONE } catch (_: Throwable) {}
-            root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            showOfficial(OfficialTraineeSelectView(
+                this, charaCatalog!!, selectedCharaId, selectedParents,
+                onCharaChanged = { selectedCharaId = it },
+                onParentsChanged = { selectedParents = it },
+                onBack = { openScenarioSelect() },
+                onNext = { openOfficialDeck(true) },
+            ))
         } catch (t: Throwable) {
-            Toast.makeText(this, "页面加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "育成ウマ娘選択加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun handleCatalogClose() {
-        val v = catalogView ?: return
-        catalogView = null
-        try { root.removeView(v) } catch (_: Throwable) {}
-        if (catalogReturnToDeck) {
-            catalogReturnToDeck = false
-            val d = deckBuildView
-            deckBuildView = null
-            if (d != null) try { root.removeView(d) } catch (_: Throwable) {}
-            openDeckBuild()
-        } else if (catalogReturnToPrep) {
-            val p = prepView
-            prepView = null
-            if (p != null) try { root.removeView(p) } catch (_: Throwable) {}
-            openPrep()
+    private fun openOfficialDeck(fromTraining: Boolean) {
+        if (trainingView != null) return
+        try {
+            ensureCatalogs()
+            showOfficial(OfficialDeckView(
+                this, supportCatalog!!, supportEffectMap ?: emptyMap(), selectedDeck, fromTraining,
+                onDeckChanged = { selectedDeck = it },
+                onBack = { if (fromTraining) openTraineeSelect() else openHub() },
+                onNext = { openStartConfirm() },
+            ))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "サポートカード編成加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openStartConfirm() {
+        if (trainingView != null) return
+        try {
+            ensureCatalogs()
+            showOfficial(OfficialStartConfirmView(
+                this, charaCatalog!!, supportCatalog!!, selectedDeck, selectedCharaId, selectedParents,
+                onBack = { openOfficialDeck(true) },
+                onStart = { startScenario15() },
+            ))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "育成開始確認加载失败: " + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
     }
 
     /** 开始剧本 15：携带准备阶段选择的担当/支援卡/随机种子进入引擎 */
     private fun startScenario15() {
         if (trainingView != null) return
-        val p = prepView
-        prepView = null
+        val p = officialView
+        officialView = null
         if (p != null) try { root.removeView(p) } catch (_: Throwable) {}
         try {
             val data = scenario15Data ?: Scenario15Data.load(this).also { scenario15Data = it }
@@ -266,16 +268,8 @@ class MainActivity : Activity() {
             closeScenario15()
             return
         }
-        if (catalogView != null) {
-            handleCatalogClose()
-            return
-        }
-        if (prepView != null) {
-            closePrep()
-            return
-        }
-        if (deckBuildView != null) {
-            closeDeckBuild()
+        if (officialView != null) {
+            closeOfficial()
             return
         }
         @Suppress("DEPRECATION")

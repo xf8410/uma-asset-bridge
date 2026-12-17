@@ -58,25 +58,31 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.27.apk
-          ls -lh uma-bridge-v0.27.apk
-          sha256sum uma-bridge-v0.27.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.28.apk
+          ls -lh uma-bridge-v0.28.apk
+          sha256sum uma-bridge-v0.28.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.27
-          name: "Uma Bridge v0.27（Android debug APK）"
+          tag_name: app-v0.28
+          name: "Uma Bridge v0.28（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.27 全部 572 张支援卡满破面板/固有接入剧本 15；编组强化与育成分拆为独立官方资源页面：
-              · 大厅「育成」/底栏「编组强化」→ 育成准备（剧本 15 → 担当马娘 → 支援卡编成 6 槽 → 继承简化 → 开始）
-              · 马娘页面：175 只全解锁，官方 chr_icon PNG（资源卷 034），原生 GridView/ImageView 显示
-              · 支援卡页面：572 张全解锁，官方 support_card_s PNG（资源卷 035/036），支持最多选 6 张作为编成并带入剧本
-              · 训练失败率改为官方公式：single_mode_training.failure_rate/10 阈值（普通 101/102/103/105/106 与稽古 5101–5105），
-                base=(100-体力)*(x0-体力)/40 (体力<x0, clamp 0..99)，乘 URA/不屈 drop；界面显示失败率/成功率
-              · 随机数改为可见种子的 java.util.Random 单流，训练日志打印失败率/成功率与骰子点数（同种子可复现）
-              · 继承仅选择 2 名记录，不结算相性/因子；支援卡逐卡效果/分布/羁绊仍未实装（页面已明示）
+            - v0.28 官方资源复刻育成/编成页面（不再用深色自绘页面）：
+              · 底栏「编组强化」→ 官方「強化編成」菜单（官方教室背景 bg_0001_06130，官方按钮/图标）→「サポートカード編成」
+              · 主页「育成」→ 官方四步流程：シナリオ選択（官方剧本15竖背景 bg_0152_00130 + 官方剧本logo/说明文）
+                → 育成ウマ娘選択（官方绿条/白面板/继承槽/官方马娘图鉴）→ サポートカード編成 → 育成開始確認 → 开始
+              · サポートカード編成页：官方教室背景、白色面板、官方绿条「デッキ1」、2×3 官方完整卡面 tex_support_card_*
+                （全部 572 张，资源卷 035/036）、官方属性图标/官方 SSR/SR 渐变边框、リセット/おまかせ編成/次へ按钮；
+                点击卡位进入官方风格「サポートカード一覧」4 列卡面网格（排序按钮/決定），不再使用深色 CatalogPageView
+              · 马娘选择/支援卡选择均换为官方风格页面；175 马娘 / 572 支援卡默认全解锁
+            - v0.27 全部 572 张支援卡满破面板/固有接入剧本 15：
+              · 官方 master support_card_effect_table 满破 Lv50 面板 + support_card_unique_effect 参数 + text_data[155] 官方固有描述
+              · 已实现固有 101/102/103/104/105/106/107/108/109/110/111/112/113/114/115/117/120/121；
+                116/118/119/122 因当前简化模型（无技能/位置分布/下回合得意率）未建模并在文档明示
+              · 训练失败率按 official single_mode_training.failure_rate 阈值 + 社区拟合二次曲线（非官方公式，界面已注明）
+              · 随机数为可见种子 java.util.Random 单流替代实现；界面显示失败率/成功率与骰子日志
             - v0.24 实装日服剧本 15「朋、史解き ―午式駿大祭―」机制（点击大厅「育成」进入）：
               · 数据来自日服 2.33.5 master.mdb（sha256 段见界面，single_mode_15_* 共 11 表 + text_data 官方演目/教诲名）
               · 5 演目：流鏑馬(速)/神旗争奪戦(耐)/納舞(力)/大曳神輿(根)/飛駆(智)；演目 Lv 1..10、演目槽 0..5
@@ -123,4 +129,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.27.apk
+          files: uma-bridge-v0.28.apk

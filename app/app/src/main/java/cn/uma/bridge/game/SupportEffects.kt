@@ -21,6 +21,7 @@ data class SupportEffect(
     val initialBonus: IntArray, // 速/耐/力/根/智 初始属性
     val uniqueType: Int,
     val uniqueParam: IntArray,
+    val uniqueDesc: String = "",   // 官方 text_data[155] 固有描述（日服 2.33.5）
 )
 
 object SupportEffectData {
@@ -51,6 +52,7 @@ object SupportEffectData {
                 initialBonus = intArr("initialBonus", 5),
                 uniqueType = o.optInt("uniqueType", 0),
                 uniqueParam = intArr("uniqueParam", 5),
+                uniqueDesc = o.optString("uniqueDesc", ""),
             )
             out[eff.id] = eff
         }

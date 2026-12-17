@@ -204,6 +204,9 @@ class Scenario15Engine(
         log("改派：${data.acts[actIndex].name} ← ${adviceName(slotAdviceId[a.boundSlot])}（Lv${a.level}）")
     }
 
+    private fun participantsFor(actIndex: Int): List<DeckCard> =
+        deck.filter { it.eff.kind >= 2 || it.eff.axis == actIndex }
+
     fun preview(actIndex: Int): TrainingPreview {
         val def = data.acts[actIndex]
         val act = acts[actIndex]
@@ -273,7 +276,36 @@ class Scenario15Engine(
                     val extra = if (hp <= low) mx else if (hp >= 100) mn else mn + (mx - mn) * (100 - hp) / (100 - low)
                     if (extra > 0) applyLine(cb, 1, extra)
                 }
+                108 -> {
+                    // 体力上限插值（参数 8,100,75,5,20：上限75→+5、上限100→+20，按参数线性夹取）
+                    val hi = p.getOrElse(0) { 100 }.coerceAtLeast(1); val lo = p.getOrElse(1) { 75 }
+                    val mn = p.getOrElse(2) { 5 }; val mx = p.getOrElse(3) { 20 }
+                    val t = if (hi > lo) ((maxHp - lo).toFloat() / (hi - lo)).coerceIn(0f, 1f) else 1f
+                    cb.xunLian += mn + ((mx - mn) * t).toInt()
+                }
+                109 -> {
+                    // 羁绊总和线性到 600 → +上限（参数 30）
+                    val cap = p.getOrElse(0) { 30 }
+                    val totalBond = deck.sumOf { it.bond }
+                    cb.xunLian += min(cap, totalBond * cap / 600)
+                }
+                110 -> cb.xunLian += min(5, participants.size) * p.getOrElse(0) { 5 }
+                111 -> {
+                    val lv = if (keiko) act.level else trainingLevel()
+                    cb.xunLian += (lv - 1).coerceAtLeast(0) * p.getOrElse(0) { 5 }
+                }
                 113 -> if (friendTraining && p.getOrElse(0) { 0 } > 0) applyLine(cb, p[0], p.getOrElse(1) { 0 })
+                114 -> {
+                    val mn = p.getOrElse(0) { 5 }; val mx = p.getOrElse(1) { 20 }
+                    val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    cb.xunLian += mn + ((mx - mn) * ratio).toInt()
+                }
+                117 -> {
+                    // 全トレーニングLv合計（最大25）を 25→上限+20 で線形評価
+                    val span = p.getOrElse(0) { 25 }.coerceAtLeast(1); val cap = p.getOrElse(1) { 20 }
+                    val sumLv = trainingLevel() * 5
+                    cb.xunLian += min(cap, sumLv * cap / span)
+                }
                 120 -> if (card.bond >= p.getOrElse(1) { 80 }) {
                     val counts = IntArray(6)
                     for (d in deck) { if (d.eff.kind == 1 && d.eff.axis in 0..4) counts[d.eff.axis]++ else if (d.eff.kind >= 2) counts[5]++ }
@@ -399,7 +431,16 @@ class Scenario15Engine(
 
     fun train(actIndex: Int): Boolean {
         if (finished) return false
-        val p = preview(actIndex)
+        var p = preview(actIndex)
+        if (p.failRate > 0f) {
+            val chance = participantsFor(actIndex)
+                .filter { it.eff.uniqueType == 112 }
+                .maxOfOrNull { it.eff.uniqueParam.getOrElse(0) { 0 } } ?: 0
+            if (chance > 0 && rng.nextInt(100) < chance) {
+                log("T$turn ${data.acts[actIndex].name} 固有発動：${chance}%で失敗率0%")
+                p = p.copy(failRate = 0f)
+            }
+        }
         val roll: Float? = if (p.failRate > 0f) rng.nextInt(10000) / 100f else null
         val failed = roll != null && roll < p.failRate
         val rateText = String.format(Locale.US, "失败%.1f%% 成功%.1f%%", p.failRate, 100f - p.failRate)

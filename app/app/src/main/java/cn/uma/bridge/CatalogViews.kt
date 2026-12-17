@@ -27,7 +27,7 @@ import cn.uma.bridge.game.SupportItem
 
 /** 官方目录图标解码缓存（assets/catalog 下为 2.33.5 资源卷 034/035/036 的原始官方 PNG） */
 object AssetBitmaps {
-    private val cache = object : LruCache<String, Bitmap>(64) {}
+    private val cache = object : LruCache<String, Bitmap>(192) {}
 
     fun load(context: Context, path: String): Bitmap? {
         cache.get(path)?.let { return it }
