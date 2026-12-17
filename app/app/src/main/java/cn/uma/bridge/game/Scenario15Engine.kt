@@ -272,39 +272,44 @@ class Scenario15Engine(
                     if (add > 0) applyLine(cb, 1, add)
                 }
                 107 -> {
-                    val low = p.getOrElse(2) { 30 }; val mx = p.getOrElse(3) { 0 }; val mn = p.getOrElse(4) { 0 }
-                    val extra = if (hp <= low) mx else if (hp >= 100) mn else mn + (mx - mn) * (100 - hp) / (100 - low)
+                    // p=[effect1, 10, 阈值30, 最大15, 最小5]：体力>100→0；≤30→15；30<hp≤100 线性 100→5~30→15
+                    val low = p.getOrElse(2) { 30 }; val mx = p.getOrElse(3) { 15 }; val mn = p.getOrElse(4) { 5 }
+                    val extra = if (hp > 100) 0 else if (hp <= low) mx else if (hp >= 100) mn else mn + (mx - mn) * (100 - hp) / (100 - low)
                     if (extra > 0) applyLine(cb, 1, extra)
                 }
                 108 -> {
-                    // 体力上限插值（参数 8,100,75,5,20：上限75→+5、上限100→+20，按参数线性夹取）
-                    val hi = p.getOrElse(0) { 100 }.coerceAtLeast(1); val lo = p.getOrElse(1) { 75 }
-                    val mn = p.getOrElse(2) { 5 }; val mx = p.getOrElse(3) { 20 }
-                    val t = if (hi > lo) ((maxHp - lo).toFloat() / (hi - lo)).coerceIn(0f, 1f) else 1f
-                    cb.xunLian += mn + ((mx - mn) * t).toInt()
+                    // p=[effect8, base100, slope75, min5, max20]：上限每+1 → +0.75%，夹在 5..20
+                    val base = p.getOrElse(1) { 100 }; val slope = p.getOrElse(2) { 75 }
+                    val mn = p.getOrElse(3) { 5 }; val mx = p.getOrElse(4) { 20 }
+                    val extra = (mn + (maxHp - base) * slope / 100.0f).coerceIn(mn.toFloat(), mx.toFloat()).toInt()
+                    cb.xunLian += extra.coerceAtLeast(0)
                 }
                 109 -> {
-                    // 羁绊总和线性到 600 → +上限（参数 30）
-                    val cap = p.getOrElse(0) { 30 }
+                    // p=[effect8, step30]：编成全部羁绊之和每 30 点 +1%，上限 20%（6 张满绊 600/30）
+                    val step = p.getOrElse(1) { 30 }.coerceAtLeast(1)
                     val totalBond = deck.sumOf { it.bond }
-                    cb.xunLian += min(cap, totalBond * cap / 600)
+                    cb.xunLian += min(20, totalBond / step)
                 }
-                110 -> cb.xunLian += min(5, participants.size) * p.getOrElse(0) { 5 }
+                110 -> {
+                    // p=[effect8, perCard5]：同训练参加支援卡每张 +5%，含自身，最多 5 张 +25%
+                    cb.xunLian += min(5, participants.size) * p.getOrElse(1) { 5 }
+                }
                 111 -> {
+                    // p=[effect8, perLv5]：当前训练设施 Lv 每级 +5%，最大 5 级 +25%（Lv1=+5）
                     val lv = if (keiko) act.level else trainingLevel()
-                    cb.xunLian += (lv - 1).coerceAtLeast(0) * p.getOrElse(0) { 5 }
+                    cb.xunLian += min(25, lv.coerceAtLeast(0) * p.getOrElse(1) { 5 })
                 }
                 113 -> if (friendTraining && p.getOrElse(0) { 0 } > 0) applyLine(cb, p[0], p.getOrElse(1) { 0 })
                 114 -> {
-                    val mn = p.getOrElse(0) { 5 }; val mx = p.getOrElse(1) { 20 }
-                    val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    cb.xunLian += mn + ((mx - mn) * ratio).toInt()
+                    // p=[effect8, step5, cap20]：当前体力每 5 点 +1%，上限 20%（100 体力→+20%）
+                    cb.xunLian += min(p.getOrElse(2) { 20 }, hp.coerceAtLeast(0) / p.getOrElse(1) { 5 }.coerceAtLeast(1))
                 }
+                // 116（按已学技能类别计数）、118/119（位置分布/出现率）、122（下回合得意率）
+                // 需要技能系统或支援卡位置分布模型，当前引擎未建模，见 docs/SCENARIO15_MECHANICS.md。
                 117 -> {
-                    // 全トレーニングLv合計（最大25）を 25→上限+20 で線形評価
-                    val span = p.getOrElse(0) { 25 }.coerceAtLeast(1); val cap = p.getOrElse(1) { 20 }
+                    // p=[effect8, step25, cap20]：全训练设施 Lv 合计，每 1 点 +1%，上限 20%
                     val sumLv = trainingLevel() * 5
-                    cb.xunLian += min(cap, sumLv * cap / span)
+                    cb.xunLian += min(p.getOrElse(2) { 20 }, sumLv)
                 }
                 120 -> if (card.bond >= p.getOrElse(1) { 80 }) {
                     val counts = IntArray(6)
@@ -520,12 +525,14 @@ class Scenario15Engine(
             if (assistSupportLeft > 0) assistSupportLeft--
         }
         val part = deck.filter { it.eff.kind >= 2 || it.eff.axis == actIndex }
-        val bondExtra = deck.filter { it.eff.uniqueType == 121 }.maxOfOrNull {
-            it.eff.uniqueParam.getOrElse(0) { 0 } + (if (p.keiko) it.eff.uniqueParam.getOrElse(1) { 0 } else 0)
-        } ?: 0
+        // 121: p=[全卡绊+1, 该卡自身额外+2]（秋川理事长 30207 参加训练时自己再 +2，其余卡只 +1）
+        val akikawaCard = deck.firstOrNull { it.eff.uniqueType == 121 }
+        val bondFlat = akikawaCard?.eff?.uniqueParam?.getOrElse(0) { 0 } ?: 0
+        val akikawaSelf = akikawaCard?.eff?.uniqueParam?.getOrElse(1) { 0 } ?: 0
         for (c in part) {
             val baseGain = when (c.eff.kind) { 2 -> 4; 3 -> 5; else -> 7 }
-            c.bond = min(100, c.bond + baseGain + bondExtra)
+            val extra = bondFlat + (if (akikawaCard != null && c.id == akikawaCard.id) akikawaSelf else 0)
+            c.bond = min(100, c.bond + baseGain + extra)
             if (p.keiko) c.friendTrainCount = min(99, c.friendTrainCount + 1)
         }
         advanceTurn()

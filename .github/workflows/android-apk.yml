@@ -58,18 +58,22 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.28.apk
-          ls -lh uma-bridge-v0.28.apk
-          sha256sum uma-bridge-v0.28.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.29.apk
+          ls -lh uma-bridge-v0.29.apk
+          sha256sum uma-bridge-v0.29.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.28
-          name: "Uma Bridge v0.28（Android debug APK）"
+          tag_name: app-v0.29
+          name: "Uma Bridge v0.29（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.28 官方资源复刻育成/编成页面（不再用深色自绘页面）：
+            - v0.29 台服「編組強化」官方素材页面重做 + 育成内 UI 官方 CDN 素材 + 固有公式修正：
+            - 編組強化首页 3 大官方白瓷片（培育賽馬娘/支援卡片/殿堂賽馬娘）及支援卡片/培育賽馬娘/殿堂賽馬娘子菜单
+            - 支援卡片一覧 5 列官方卡面、強化Lv 详情（固有/支援效果 + 支援協力加成 + 選擇）、育成/殿堂馬娘一覧
+            - 育成内 Scenario15View 改用 single 官方训练/休息/保健室/比赛/技能按钮与状态框
+            - 支援卡固有 108/109/110/111/114/117/121 公式修正（依据官方参数语义）
               · 底栏「编组强化」→ 官方「強化編成」菜单（官方教室背景 bg_0001_06130，官方按钮/图标）→「サポートカード編成」
               · 主页「育成」→ 官方四步流程：シナリオ選択（官方剧本15竖背景 bg_0152_00130 + 官方剧本logo/说明文）
                 → 育成ウマ娘選択（官方绿条/白面板/继承槽/官方马娘图鉴）→ サポートカード編成 → 育成開始確認 → 开始
@@ -129,4 +133,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.28.apk
+          files: uma-bridge-v0.29.apk

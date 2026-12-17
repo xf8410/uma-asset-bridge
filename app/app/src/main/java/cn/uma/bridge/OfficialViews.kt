@@ -32,10 +32,10 @@ import kotlin.math.max
  * 035-036 supportcard / 039 single），卡片使用官方完整卡面 tex_support_card_*，不是自绘背景或圆角卡片。
  */
 
-private fun odp(view: View, v: Float): Int =
+fun odp(view: View, v: Float): Int =
     (v * view.resources.displayMetrics.density + 0.5f).toInt()
 
-private fun odCtx(ctx: Context, v: Float): Int =
+fun odCtx(ctx: Context, v: Float): Int =
     (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
 private fun odInsets(view: View) {
@@ -57,7 +57,7 @@ private fun odInsets(view: View) {
     }
 }
 
-private fun odRounded(fill: Int, stroke: Int = 0, strokeDp: Float = 1.5f, radiusDp: Float, density: Float): GradientDrawable =
+fun odRounded(fill: Int, stroke: Int = 0, strokeDp: Float = 1.5f, radiusDp: Float, density: Float): GradientDrawable =
     GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = radiusDp * density
@@ -65,7 +65,7 @@ private fun odRounded(fill: Int, stroke: Int = 0, strokeDp: Float = 1.5f, radius
         if (stroke != 0) setStroke(max(1, (strokeDp * density + 0.5f).toInt()), stroke)
     }
 
-private fun odText(ctx: Context, text: String, sizeSp: Float, color: Int, bold: Boolean = false): TextView =
+fun odText(ctx: Context, text: String, sizeSp: Float, color: Int, bold: Boolean = false): TextView =
     TextView(ctx).apply {
         this.text = text
         textSize = sizeSp
@@ -74,9 +74,9 @@ private fun odText(ctx: Context, text: String, sizeSp: Float, color: Int, bold: 
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-private fun odAsset(ctx: Context, path: String): android.graphics.Bitmap? = AssetBitmaps.load(ctx, path)
+fun odAsset(ctx: Context, path: String): android.graphics.Bitmap? = AssetBitmaps.load(ctx, path)
 
-private fun odOfficial(ctx: Context, name: String): android.graphics.Bitmap? = AssetBitmaps.load(ctx, "ui/official/$name")
+fun odOfficial(ctx: Context, name: String): android.graphics.Bitmap? = AssetBitmaps.load(ctx, "ui/official/$name")
 
 /** 官方白色半透明页头 + 官方绿色返回按钮（common_utx_btn_arrow_m_00 旋转 180°）+ 居中标题 */
 class OfficialScaffold(
@@ -401,101 +401,6 @@ private class OfficialCharaPickerPage(
 }
 
 /** 強化編成（官方底栏第 1 格）：官方教室背景 + 白色菜单按钮 */
-class OfficialHubView(
-    context: Context,
-    onOpenDeck: () -> Unit,
-    onOpenTrain: () -> Unit,
-    onExit: () -> Unit,
-) : FrameLayout(context) {
-    init {
-        val scaffold = OfficialScaffold(context, "bg_classroom.jpg", "強化編成", onExit)
-        val scroll = ScrollView(context).apply {
-            isFillViewport = true
-            setBackgroundColor(Color.TRANSPARENT)
-        }
-        val col = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(odCtx(context, 16f), odCtx(context, 10f), odCtx(context, 16f), odCtx(context, 20f))
-        }
-        scroll.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-
-        val ribbon = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(odCtx(context, 240f), odCtx(context, 66f)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL; topMargin = odCtx(context, 4f)
-            }
-            addView(ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_XY
-                setImageBitmap(odOfficial(context, "common_utx_frm_ribbon_01_sl.png"))
-            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            addView(odText(context, "サポートカード", 16f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER
-            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        }
-        col.addView(ribbon)
-
-        val panel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(odCtx(context, 12f), odCtx(context, 12f), odCtx(context, 12f), odCtx(context, 12f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 18f, resources.displayMetrics.density)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = odCtx(context, 4f)
-            }
-        }
-
-        fun menuButton(iconPath: String, iconBmp: android.graphics.Bitmap?, title: String, sub: String, click: () -> Unit): View {
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(odCtx(context, 10f), odCtx(context, 10f), odCtx(context, 8f), odCtx(context, 10f))
-                background = odRounded(Color.rgb(247, 249, 253), Color.rgb(214, 224, 240), 1.5f, 14f, resources.displayMetrics.density)
-                isClickable = true
-                setOnClickListener { click() }
-            }
-            val iv = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(iconBmp ?: odOfficial(context, iconPath))
-            }
-            row.addView(iv, LinearLayout.LayoutParams(odCtx(context, 58f), odCtx(context, 58f)))
-            val txt = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(odCtx(context, 10f), 0, odCtx(context, 6f), 0)
-            }
-            txt.addView(odText(context, title, 17f, Color.rgb(58, 47, 37), true))
-            txt.addView(odText(context, sub, 11.5f, Color.rgb(108, 96, 84)).apply {
-                setPadding(0, odCtx(context, 4f), 0, 0)
-            })
-            row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val arrow = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(odOfficial(context, "common_utx_btn_arrow_m_00.png"))
-            }
-            row.addView(arrow, LinearLayout.LayoutParams(odCtx(context, 30f), odCtx(context, 30f)))
-            return row
-        }
-
-        panel.addView(menuButton(
-            "catalog/support/30021.png", odAsset(context, "catalog/support/30021.png"),
-            "サポートカード編成", "支援カード編成（572 枚 全解放）"
-        ) { onOpenDeck() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        panel.addView(menuButton(
-            "ui/official/home_utx_btn_traning_00.png", odOfficial(context, "home_utx_btn_traning_00.png"),
-            "育成", "シナリオ選択 → ウマ娘 → 支援カード → 開始"
-        ) { onOpenTrain() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = odCtx(context, 10f)
-        })
-        col.addView(panel)
-
-        col.addView(odText(context, "公式素材：bg_0001_06130（資源巻 028）/ atlas 016 / single 039 / supportcarddetails 031", 10f, Color.WHITE, false).apply {
-            gravity = Gravity.CENTER
-            setShadowLayer(2f, 0f, 1f, Color.BLACK)
-            setPadding(0, odCtx(context, 12f), 0, 0)
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        scaffold.body.addView(scroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        addView(scaffold, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-    }
-}
-
 /** サポートカード編成（官方布局：教室背景、白色面板、官方绿条「デッキ1」、2×3 カード、タイプ集計、下部ボタン、カード一覧） */
 class OfficialDeckView(
     context: Context,

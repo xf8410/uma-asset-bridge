@@ -158,6 +158,12 @@ class MainActivity : Activity() {
             ensureCatalogs()
             showOfficial(OfficialHubView(
                 this,
+                supportList = supportCatalog!!,
+                effectMap = supportEffectMap ?: emptyMap(),
+                charaList = charaCatalog!!,
+                initialCharaId = selectedCharaId,
+                initialDeck = selectedDeck,
+                onDeckChanged = { selectedDeck = it },
                 onOpenDeck = { openOfficialDeck(false) },
                 onOpenTrain = { openScenarioSelect() },
                 onExit = { closeOfficial() },

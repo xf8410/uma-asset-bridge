@@ -1,23 +1,25 @@
 package cn.uma.bridge
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.os.Build
-import android.view.MotionEvent
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import cn.uma.bridge.game.Scenario15Data
 import cn.uma.bridge.game.Scenario15Engine
 import java.util.Locale
-import kotlin.math.min
 
 /**
- * 剧本 15「朋、史解き ―午式駿大祭―」机制实装界面（原生自绘 View，无 WebView / 无 Unity）。
- * 作为覆盖层盖在 GLSurfaceView 上；返回大厅时移除即可。
+ * 剧本 15「朋、史解き ―午式駿大祭―」机制实装界面（v0.29）。
+ * 画面全部使用官方 CDN 资源（资源卷 028 bg_scenario15、016 single atlas：官方训练/休息/保健室/
+ * 大赛/技能/下一步按钮、状态框、属性图标、白瓷片），不再用 Canvas 自绘界面。
  */
 class Scenario15View(
     context: Context,
@@ -27,282 +29,348 @@ class Scenario15View(
     private val deckLabel: String = "默认全解锁 6 张",
     initialSeed: Long = System.currentTimeMillis(),
     private val deckEffects: List<cn.uma.bridge.game.SupportEffect> = emptyList(),
-) : View(context) {
+) : FrameLayout(context) {
 
     private var engine = Scenario15Engine(data, initialSeed, traineeName, deckLabel, deckEffects)
-    private val regions = ArrayList<Region>()
-    private var scale = 1f
-    private var offsetX = 0f
-    private var offsetY = 0f
-    private var insetTop = 0
-    private var insetBottom = 0
-
-    private class Region(val l: Float, val t: Float, val r: Float, val b: Float, val action: () -> Unit)
-    private class ActionBtn(val title: String, val sub: String, val col: Int, val fn: () -> Unit)
-
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 15, 27) }
-    private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2.5f
-        color = Color.rgb(52, 68, 102)
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rect = RectF()
-
+    private val scroll = ScrollView(context)
+    private val midCol = LinearLayout(context)
+    private val statusBox = LinearLayout(context)
+    private val footerRow = LinearLayout(context)
     private val statColors = intArrayOf(
-        Color.rgb(120, 200, 255), // 速
-        Color.rgb(255, 150, 150), // 耐
-        Color.rgb(255, 190, 110), // 力
-        Color.rgb(255, 130, 200), // 根
-        Color.rgb(150, 235, 170), // 智
+        Color.rgb(62, 126, 208),
+        Color.rgb(214, 88, 96),
+        Color.rgb(214, 138, 52),
+        Color.rgb(196, 88, 168),
+        Color.rgb(68, 168, 112),
     )
 
     init {
-        setClickable(true)
-        setOnApplyWindowInsetsListener { _, ins ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val i = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                insetTop = i.top
-                insetBottom = i.bottom
-            } else {
-                @Suppress("DEPRECATION")
-                insetTop = ins.systemWindowInsetTop
-                @Suppress("DEPRECATION")
-                insetBottom = ins.systemWindowInsetBottom
-            }
-            invalidate()
-            ins
+        setBackgroundColor(Color.rgb(246, 248, 252))
+
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageBitmap(odOfficial(context, "bg_scenario15.jpg"))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        val main = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            odInsets(this)
+            setPadding(odCtx(context, 8f), odCtx(context, 4f), odCtx(context, 8f), odCtx(context, 6f))
         }
+        addView(main, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        // 顶部：官方绿色标题条 + 官方返回箭头
+        val header = FrameLayout(context)
+        header.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "singlestart_utx_frm_status_common_header_00_sl.png"))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        header.addView(odText(context, "剧本15 · ${data.name}", 15f, Color.rgb(58, 46, 36), true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setPadding(odCtx(context, 14f), 0, odCtx(context, 48f), 0)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        header.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "home_utx_ico_history_back_00.png"))
+            setPadding(odCtx(context, 5f), odCtx(context, 5f), odCtx(context, 5f), odCtx(context, 5f))
+            isClickable = true
+            setOnClickListener { onExit() }
+        }, LayoutParams(odCtx(context, 42f), odCtx(context, 42f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = odCtx(context, 2f)
+        })
+        main.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 42f)))
+
+        // 状态面板（官方 status_common_base 白瓷片底 + 官方属性图标）
+        statusBox.orientation = LinearLayout.VERTICAL
+        statusBox.setPadding(odCtx(context, 10f), odCtx(context, 5f), odCtx(context, 10f), odCtx(context, 5f))
+        main.addView(statusBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = odCtx(context, 4f)
+        })
+
+        scroll.isFillViewport = true
+        scroll.setBackgroundColor(Color.TRANSPARENT)
+        midCol.orientation = LinearLayout.VERTICAL
+        midCol.setPadding(0, odCtx(context, 4f), 0, odCtx(context, 6f))
+        scroll.addView(midCol, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        main.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // 底部固定官方指令按钮行
+        footerRow.orientation = LinearLayout.HORIZONTAL
+        footerRow.gravity = Gravity.CENTER_VERTICAL
+        main.addView(footerRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 62f)))
+
+        refresh()
     }
 
-    private fun text(s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, align: Paint.Align = Paint.Align.LEFT) {
-        textPaint.textSize = size
-        textPaint.color = color
-        textPaint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        textPaint.textAlign = align
-        drawText(s, x, y, textPaint)
+    private data class Cmd(val asset: String, val label: String, val sub: String, val fn: () -> Unit)
+
+    private fun dp(v: Float): Int = odCtx(context, v)
+
+    private fun refresh() {
+        buildStatus()
+        buildBody()
+        buildFooter()
     }
 
-    private fun drawText(s: String, x: Float, y: Float, p: Paint) {
-        canvasRef.drawText(s, x, y, p)
-    }
+    private fun buildStatus() {
+        statusBox.removeAllViews()
+        statusBox.background = android.graphics.drawable.BitmapDrawable(resources, odOfficial(context, "singlestart_utx_frm_status_common_base_00_sl.png"))
 
-    private lateinit var canvasRef: Canvas
-
-    private fun box(l: Float, t: Float, r: Float, b: Float, fill: Int, stroke: Int = Color.rgb(52, 68, 102), radius: Float = 18f) {
-        rect.set(l, t, r, b)
-        panelPaint.color = fill
-        canvasRef.drawRoundRect(rect, radius, radius, panelPaint)
-        if (stroke != 0) {
-            strokePaint.color = stroke
-            canvasRef.drawRoundRect(rect, radius, radius, strokePaint)
-        }
-    }
-
-    private fun region(l: Float, t: Float, r: Float, b: Float, action: () -> Unit) {
-        regions.add(Region(l, t, r, b, action))
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        canvasRef = canvas
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-        val w = width.toFloat()
-        val contentH = (height - insetTop - insetBottom).toFloat()
-        if (w <= 0f || contentH <= 0f) return
-        val sc = min(w / 1080f, contentH / 1920f)
-        scale = sc
-        offsetX = (w - 1080f * sc) * 0.5f
-        offsetY = insetTop + (contentH - 1920f * sc) * 0.5f
-        regions.clear()
-        canvas.save()
-        canvas.translate(offsetX, offsetY)
-        canvas.scale(sc, sc)
-        drawContent()
-        canvas.restore()
-    }
-
-    private fun drawContent() {
-        val c = canvasRef
         val info = engine.turnInfo()
-        // 背景装饰
-        panelPaint.color = Color.rgb(28, 22, 42)
-        c.drawRect(0f, 0f, 1080f, 130f, panelPaint)
-        panelPaint.color = Color.rgb(255, 122, 184)
-        c.drawRect(0f, 126f, 1080f, 132f, panelPaint)
-
-        // 标题 + 返回
-        text("剧本 15 · ${data.name}", 28f, 60f, 30f, Color.rgb(255, 224, 150), true)
-        text("日服 2.33.5 master（${data.masterSha256.take(12)}…）· 机制实装", 28f, 100f, 21f, Color.rgb(180, 195, 220))
-        box(862f, 22f, 1052f, 82f, Color.rgb(54, 44, 82), Color.rgb(255, 122, 184))
-        text("返回大厅", 957f, 64f, 26f, Color.WHITE, true, Paint.Align.CENTER)
-        region(862f, 22f, 1052f, 82f) { onExit() }
-
-        // 状态面板
-        box(20f, 142f, 1060f, 292f, Color.rgb(22, 30, 52))
-        text("T${engine.turn}/78", 40f, 190f, 34f, Color.WHITE, true)
-        text("第${info.year}年 ${info.month}月${if (info.half == 1) "前半" else "后半"}", 80f + 145f, 190f, 26f, Color.rgb(215, 225, 245))
+        val row1 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row1.addView(odText(context, "T${engine.turn}/78", 17f, Color.rgb(54, 44, 34), true))
+        row1.addView(odText(context, " 第${info.year}年 ${info.month}月${if (info.half == 1) "前半" else "後半"}", 12f, Color.rgb(74, 62, 50), true))
         val phaseColor = when {
-            engine.isCampTurn() -> Color.rgb(255, 170, 90)
-            engine.isUraTurn() -> Color.rgb(255, 110, 140)
-            engine.isCheckPointTurn() -> Color.rgb(120, 220, 255)
-            else -> Color.rgb(100, 220, 165)
+            engine.isCampTurn() -> Color.rgb(214, 112, 34)
+            engine.isUraTurn() -> Color.rgb(214, 62, 108)
+            engine.isCheckPointTurn() -> Color.rgb(42, 138, 202)
+            else -> Color.rgb(54, 142, 74)
         }
-        box(470f, 158f, 660f, 204f, Color.rgb(34, 46, 74), phaseColor)
-        text(engine.phaseLabel(), 565f, 190f, 24f, phaseColor, true, Paint.Align.CENTER)
+        row1.addView(odText(context, engine.phaseLabel(), 10.5f, Color.WHITE, true).apply {
+            setPadding(dp(8f), dp(2f), dp(8f), dp(2f))
+            gravity = Gravity.CENTER
+            background = odRounded(phaseColor, 0, 0f, 8f, resources.displayMetrics.density)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = dp(8f)
+        })
+        row1.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        row1.addView(odText(context, "体力 ${engine.hp}/${engine.maxHp}", 12f, if (engine.hp < 30) Color.rgb(214, 58, 58) else Color.rgb(54, 132, 82), true))
+        statusBox.addView(row1)
 
-        // HP 条
-        text("体力 ${engine.hp}/${engine.maxHp}", 690f, 190f, 24f, Color.WHITE, true)
-        box(846f, 168f, 1036f, 188f, Color.rgb(40, 48, 68), 0, 10f)
-        panelPaint.color = if (engine.hp < 30) Color.rgb(255, 95, 95) else Color.rgb(110, 225, 160)
-        rect.set(846f, 168f, 846f + 190f * engine.hp / engine.maxHp, 188f)
-        c.drawRoundRect(rect, 10f, 10f, panelPaint)
+        // HP 条（官方 HP 箭头图标 + 官方色条框）
+        val hpRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(3f), 0, dp(2f))
+        }
+        hpRow.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "single2_utx_ico_single_hp_gauge_arrow_limit_00.png"))
+        }, LinearLayout.LayoutParams(dp(18f), dp(16f)))
+        val hpTrack = FrameLayout(context).apply {
+            background = odRounded(Color.rgb(226, 230, 238), Color.rgb(180, 188, 200), 1f, 6f, resources.displayMetrics.density)
+        }
+        val hpFill = View(context).apply {
+            background = odRounded(if (engine.hp < 30) Color.rgb(238, 96, 96) else Color.rgb(98, 198, 128), 0, 0f, 6f, resources.displayMetrics.density)
+        }
+        hpTrack.addView(hpFill, LayoutParams((dp(220f) * engine.hp / engine.maxHp).coerceAtLeast(0), dp(8f), Gravity.START or Gravity.CENTER_VERTICAL))
+        hpRow.addView(hpTrack, LinearLayout.LayoutParams(dp(220f), dp(12f)).apply { leftMargin = dp(5f) })
+        hpRow.addView(odText(context, " 幹勁 ${engine.motivationName()}　SP ${engine.skillPt}　Lv${engine.trainingLevel()}(+${engine.trainLevelBonus})　粉絲 ${engine.fans}", 10.5f, Color.rgb(84, 72, 60), true))
+        statusBox.addView(hpRow)
 
-        // 五维
+        // 五维（官方属性图标 common_utx_ico_charastatus_00..04）
+        val statsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         for (i in 0 until 5) {
-            val x = 40f + i * 204f
-            box(x, 214f, x + 190f, 260f, Color.rgb(30, 40, 68), 0, 12f)
-            text(engine.statName(i), x + 14f, 245f, 21f, statColors[i], true)
-            text(engine.stats[i].toString(), x + 176f, 246f, 24f, Color.WHITE, true, Paint.Align.RIGHT)
+            statsRow.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, "common_utx_ico_charastatus_0${i}.png"))
+            }, LinearLayout.LayoutParams(dp(16f), dp(16f)))
+            statsRow.addView(odText(context, engine.stats[i].toString(), 11f, statColors[i], true).apply {
+                setPadding(dp(2f), 0, dp(6f), 0)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        // 其他资源行
-        text("干劲${engine.motivationName()} SP${engine.skillPt} Lv${engine.trainingLevel()}(+${engine.trainLevelBonus}) 粉丝${engine.fans}", 40f, 282f, 18f, Color.rgb(190, 205, 230))
-        text("得意${engine.permDeyilv} 友${engine.permFriendship}% 灵${engine.permHintRate}% 赛${engine.permRaceBonus}% 助${engine.assistSupportLeft} 转${engine.fusionStage}", 1040f, 282f, 16f, Color.rgb(155, 175, 210), false, Paint.Align.RIGHT)
+        statusBox.addView(statsRow)
 
-        // 5 演目训练行
-        var y = 312f
-        val rowH = 150f
+        statusBox.addView(odText(
+            context,
+            "得意${engine.permDeyilv}　友${engine.permFriendship}%　靈${engine.permHintRate}%　賽${engine.permRaceBonus}%　助${engine.assistSupportLeft}　轉${engine.fusionStage}",
+            9f, Color.rgb(112, 100, 88), false
+        ).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+    }
+
+    private fun buildBody() {
+        midCol.removeAllViews()
+        val rowH = dp(92f)
         for (i in 0 until 5) {
             val act = engine.acts[i]
             val def = data.acts[i]
             val p = engine.preview(i)
-            val accent = statColors[i]
-            box(20f, y, 1060f, y + rowH, Color.rgb(22, 30, 52))
-            panelPaint.color = accent
-            rect.set(20f, y + 12f, 27f, y + rowH - 12f)
-            c.drawRoundRect(rect, 4f, 4f, panelPaint)
+            val row = FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rowH).apply {
+                    topMargin = dp(4f)
+                }
+            }
+            row.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(odOfficial(context, "home_utx_btn_home_sub_03.png"))
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-            // 左侧：演目 / 等级 / 槽 / 教诲
-            text("#${i + 1} ${def.name}（${def.trainName}）", 44f, y + 38f, 20f, Color.WHITE, true)
-            box(272f, y + 12f, 356f, y + 50f, Color.rgb(44, 36, 72), accent, 12f)
-            text("Lv${act.level}", 314f, y + 41f, 22f, Color.rgb(255, 225, 150), true, Paint.Align.CENTER)
-            // 演目槽 5 格
+            // 左侧信息
+            val left = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10f), dp(4f), dp(4f), dp(4f))
+            }
+            val titleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            titleRow.addView(odText(context, "#${i + 1} ${def.name}（${def.trainName}）", 11.5f, Color.rgb(54, 44, 34), true).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            titleRow.addView(odText(context, "Lv${act.level}", 10.5f, Color.rgb(255, 255, 255), true).apply {
+                setPadding(dp(6f), dp(1f), dp(6f), dp(1f))
+                background = odRounded(phaseColorFor(i), 0, 0f, 6f, resources.displayMetrics.density)
+            })
+            left.addView(titleRow)
+
+            val gaugeRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2f), 0, 0) }
+            gaugeRow.addView(odText(context, "演目槽 ", 8.5f, Color.rgb(110, 96, 82), true))
             for (g in 0 until data.baseGaugeMax) {
                 val filled = g < act.gauge
-                box(364f + g * 22f, y + 21f, 380f + g * 22f, y + 41f, if (filled) accent else Color.rgb(40, 48, 70), if (filled) accent else Color.rgb(80, 95, 125), 5f)
+                gaugeRow.addView(View(context).apply {
+                    background = odRounded(if (filled) statColors[i] else Color.rgb(232, 236, 244), 0, 0f, 3f, resources.displayMetrics.density)
+                }, LinearLayout.LayoutParams(dp(11f), dp(8f)).apply { rightMargin = dp(2f) })
             }
+            left.addView(gaugeRow)
 
-            text("教诲：${engine.adviceName(p.adviceId)} Lv${act.level}", 44f, y + 82f, 19f, Color.rgb(255, 214, 130), true)
-            box(350f, y + 56f, 456f, y + 92f, Color.rgb(44, 56, 88), Color.rgb(120, 160, 220), 10f)
-            text("改派", 403f, y + 82f, 19f, Color.rgb(210, 228, 255), true, Paint.Align.CENTER)
-            region(350f, y + 52f, 460f, y + 98f) { engine.cycleAdvice(i); invalidate() }
-            text(p.advice.shortText().take(20), 44f, y + 122f, 17f, Color.rgb(155, 175, 205))
+            val adviceRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(3f), 0, 0) }
+            adviceRow.addView(odText(context, "教誨 ${engine.adviceName(p.adviceId)} Lv${act.level}", 9f, Color.rgb(184, 92, 26), true).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            adviceRow.addView(odText(context, "改派", 8.5f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(6f), dp(2f), dp(6f), dp(2f))
+                background = odRounded(Color.rgb(72, 124, 188), 0, 0f, 6f, resources.displayMetrics.density)
+                isClickable = true
+                setOnClickListener { engine.cycleAdvice(i); refresh() }
+            })
+            left.addView(adviceRow)
+            left.addView(odText(context, p.advice.shortText().take(20), 8.5f, Color.rgb(128, 114, 100), false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            row.addView(left, LayoutParams((resources.displayMetrics.widthPixels * 0.42f).toInt(), LayoutParams.MATCH_PARENT))
 
-            // 右侧：训练按钮（整块可点）
-            val btnFill = if (p.keiko) Color.rgb(58, 32, 58) else Color.rgb(31, 45, 74)
-            val btnStroke = if (p.keiko) Color.rgb(255, 122, 184) else Color.rgb(92, 160, 235)
-            box(500f, y + 10f, 1046f, y + rowH - 10f, btnFill, btnStroke, 14f)
-            text("▶ ${p.label}", 518f, y + 44f, 23f, if (p.keiko) Color.rgb(255, 184, 218) else Color.rgb(150, 215, 255), true)
-            text(String.format(Locale.US, "失败%.1f%% 成功%.1f%%", p.failRate, 100f - p.failRate), 1028f, y + 44f, 16f, if (p.failRate == 0f) Color.rgb(130, 235, 170) else Color.rgb(255, 160, 140), true, Paint.Align.RIGHT)
+            // 右侧官方训练按钮（single_utx_btn_training_main_00 蓝底白面板）
+            val trainBtn = FrameLayout(context).apply {
+                isClickable = true
+                setOnClickListener { engine.train(i); refresh() }
+            }
+            trainBtn.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(odOfficial(context, "single_utx_btn_training_main_00.png"))
+                if (p.keiko) setColorFilter(PorterDuffColorFilter(Color.rgb(236, 112, 170), PorterDuff.Mode.MULTIPLY))
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            val btnCol = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8f), dp(2f), dp(8f), dp(4f))
+            }
             val g = p.gains
-            text("速+${g[0]} 耐+${g[1]} 力+${g[2]} 根+${g[3]} 智+${g[4]} SP+${p.spGain}", 518f, y + 80f, 19f, Color.WHITE, true)
-            val hpStr = (if (p.hpDelta >= 0) "+" else "") + p.hpDelta
-            text("体力$hpStr  ${p.note}".take(34), 518f, y + 110f, 16f, Color.rgb(175, 195, 220))
-            region(500f, y + 10f, 1046f, y + rowH - 10f) {
-                engine.train(i)
-                invalidate()
-            }
-            y += rowH + 8f
+            btnCol.addView(odText(context, "▶ ${p.label}", 10.5f, Color.rgb(40, 66, 118), true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            btnCol.addView(odText(context, "速+${g[0]} 耐+${g[1]} 力+${g[2]} 根+${g[3]} 智+${g[4]} SP+${p.spGain}", 8.5f, Color.rgb(52, 64, 88), true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+            })
+            btnCol.addView(odText(
+                context,
+                String.format(Locale.US, "失敗%.1f%% 成功%.1f%%  体力%+d", p.failRate, 100f - p.failRate, p.hpDelta),
+                8.5f, if (p.failRate == 0f) Color.rgb(42, 132, 78) else Color.rgb(196, 72, 62), true
+            ).apply { gravity = Gravity.CENTER; maxLines = 1 })
+            trainBtn.addView(btnCol, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            row.addView(trainBtn, LayoutParams((resources.displayMetrics.widthPixels * 0.54f).toInt(), dp(74f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                rightMargin = dp(6f)
+            })
+            midCol.addView(row)
         }
 
-        // 底部动作行
-        val ay = y + 10f
-        val actions = listOf(
-            ActionBtn("休息", "体力+20 · 最低槽+1", Color.rgb(80, 170, 230)) {
-                engine.rest(); invalidate()
-            },
-            ActionBtn("外出", "体力+10 干劲+1 · 最低槽+1", Color.rgb(120, 210, 160)) {
-                engine.outing(); invalidate()
-            },
-            ActionBtn("目标比赛", "槽+4分摊 · SP+15 粉丝+5000", Color.rgb(255, 180, 95)) {
-                engine.race(); invalidate()
-            },
-            ActionBtn("必成：${if (engine.forceSuccess) "ON" else "OFF"}", "演示开关（不耗回合）", Color.rgb(190, 150, 255)) {
-                engine.toggleForceSuccess(); invalidate()
-            },
-        )
-        for (i in actions.indices) {
-            val x = 20f + i * 262f
-            val btn = actions[i]
-            box(x, ay, x + 250f, ay + 84f, Color.rgb(24, 34, 58), btn.col, 14f)
-            text(btn.title, x + 125f, ay + 38f, 25f, btn.col, true, Paint.Align.CENTER)
-            text(btn.sub, x + 125f, ay + 66f, 15f, Color.rgb(175, 195, 220), false, Paint.Align.CENTER)
-            region(x, ay, x + 250f, ay + 84f) { btn.fn() }
+        // 机制日志（官方白面板底板）
+        val logPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+            background = odRounded(0xE6FFFFFF.toInt(), 0, 0f, 10f, resources.displayMetrics.density)
         }
-
-        // 日志面板
-        val logTop = ay + 96f
-        val logBottom = 1880f
-        box(20f, logTop, 1060f, logBottom, Color.rgb(16, 22, 40))
-        text("机制日志（最近）", 40f, logTop + 34f, 22f, Color.rgb(255, 214, 130), true)
-        val rawLogs = engine.recentLogs(30)
+        logPanel.addView(odText(context, "機制日誌（最近）", 10f, Color.rgb(54, 44, 34), true))
+        val rawLogs = engine.recentLogs(12)
         val wrapped = ArrayList<String>()
         for (line in rawLogs) {
             var s = line
-            while (s.length > 52) {
-                wrapped.add(s.substring(0, 52))
-                s = s.substring(52)
-            }
+            while (s.length > 54) { wrapped.add(s.substring(0, 54)); s = s.substring(54) }
             wrapped.add(s)
         }
-        val show = if (wrapped.size > 11) wrapped.subList(wrapped.size - 11, wrapped.size) else wrapped
-        var ly = logTop + 68f
+        val show = if (wrapped.size > 7) wrapped.subList(wrapped.size - 7, wrapped.size) else wrapped
         for (line in show) {
-            text(line, 40f, ly, 19f, Color.rgb(205, 218, 238))
-            ly += 37f
+            logPanel.addView(odText(context, line, 8.5f, Color.rgb(70, 64, 58), false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
         }
+        midCol.addView(logPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(5f)
+        })
 
-        // 结束覆盖层
         if (engine.finished) {
-            panelPaint.color = Color.argb(215, 0, 0, 0)
-            c.drawRect(0f, 0f, 1080f, 1920f, panelPaint)
-            box(110f, 520f, 970f, 1370f, Color.rgb(24, 32, 54), Color.rgb(255, 214, 130), 26f)
-            val great = engine.isAllGreat()
-            text("育成结束 · ${if (great) "大成功" else "成功"}", 540f, 610f, 44f, Color.rgb(255, 224, 150), true, Paint.Align.CENTER)
-            text("三场发表会：${engine.checkPointStates().joinToString(" / ") { if (it == 1) "大成功" else if (it == 0) "成功" else "未到" }}", 540f, 668f, 25f, Color.rgb(195, 212, 238), false, Paint.Align.CENTER)
-            for (i in 0 until 5) {
-                text("${engine.statName(i)}  ${engine.stats[i]}", 260f + (i % 3) * 240f, 760f + (i / 3) * 60f, 28f, statColors[i], true)
-            }
-            text("SP ${engine.skillPt}   粉丝 ${engine.fans}   训练Lv ${engine.trainingLevel()}", 540f, 910f, 27f, Color.WHITE, true, Paint.Align.CENTER)
-            text("演目：${(0 until 5).joinToString("  ") { "${data.acts[it].name} Lv${engine.acts[it].level}" }}", 540f, 968f, 20f, Color.rgb(190, 205, 230), false, Paint.Align.CENTER)
-            box(200f, 1120f, 510f, 1220f, Color.rgb(52, 42, 78), Color.rgb(255, 122, 184), 18f)
-            text("再来一局", 355f, 1182f, 30f, Color.WHITE, true, Paint.Align.CENTER)
-            region(200f, 1120f, 510f, 1220f) {
-                engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects)
-                invalidate()
-            }
-            box(570f, 1120f, 880f, 1220f, Color.rgb(32, 48, 76), Color.rgb(120, 180, 240), 18f)
-            text("返回大厅", 725f, 1182f, 30f, Color.WHITE, true, Paint.Align.CENTER)
-            region(570f, 1120f, 880f, 1220f) { onExit() }
+            midCol.addView(odText(
+                context,
+                "育成結束 · ${if (engine.isAllGreat()) "大成功" else "成功"}　三場發表會：${engine.checkPointStates().joinToString(" / ") { if (it == 1) "大成功" else if (it == 0) "成功" else "未到" }}",
+                11f, Color.WHITE, true
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8f), dp(6f), dp(8f), dp(6f))
+                background = odRounded(Color.rgb(226, 132, 62), 0, 0f, 10f, resources.displayMetrics.density)
+                isClickable = true
+                setOnClickListener {
+                    engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects)
+                    refresh()
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6f)
+            })
         }
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (scale > 0f) {
-                val dx = (event.x - offsetX) / scale
-                val dy = (event.y - offsetY) / scale
-                for (i in regions.indices.reversed()) {
-                    val r = regions[i]
-                    if (dx >= r.l && dx <= r.r && dy >= r.t && dy <= r.b) {
-                        r.action()
-                        return true
-                    }
-                }
-            }
-            return true
+    private fun phaseColorFor(i: Int): Int = intArrayOf(
+        Color.rgb(78, 138, 208), Color.rgb(214, 88, 96), Color.rgb(214, 138, 52), Color.rgb(196, 88, 168), Color.rgb(68, 168, 112)
+    )[i % 5]
+
+    private fun commandButton(asset: String, label: String, sub: String, textColor: Int, click: () -> Unit): View {
+        val btn = FrameLayout(context).apply {
+            isClickable = true
+            setOnClickListener { click() }
         }
-        return super.onTouchEvent(event)
+        btn.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, asset))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val col = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4f), 0, dp(4f), dp(2f))
+        }
+        col.addView(odText(context, label, 11f, textColor, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+        if (sub.isNotEmpty()) {
+            col.addView(odText(context, sub, 7.2f, textColor, true).apply {
+                gravity = Gravity.CENTER; maxLines = 1; alpha = 0.8f
+            })
+        }
+        btn.addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        return btn
+    }
+
+    private fun buildFooter() {
+        footerRow.removeAllViews()
+        val items = listOf(
+            Cmd("single_utx_btn_rest_main_00.png", "休息", "体力+20 幹勁+1") { engine.rest(); refresh() },
+            Cmd("single_utx_btn_play_main_00.png", "外出", "体力+10 幹勁+1") { engine.outing(); refresh() },
+            Cmd("single_utx_btn_raceentry_main_00.png", "目標比賽", "槽+4 SP+15") { engine.race(); refresh() },
+            Cmd("single_utx_btn_skillget_main_00.png", if (engine.forceSuccess) "必成ON" else "必成OFF", "演示開關") {
+                engine.toggleForceSuccess(); refresh()
+            },
+            Cmd("single_utx_btn_next_main_00.png", "返回", "大廳") { onExit() }
+        )
+        for (cmd in items) {
+            val asset = cmd.asset; val label = cmd.label; val sub = cmd.sub
+            val isNext = asset.contains("next_main")
+            val textCol = if (isNext) Color.rgb(255, 255, 255) else Color.rgb(52, 62, 84)
+            footerRow.addView(commandButton(asset, label, sub, textCol) { cmd.fn() },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (asset.contains("next_main")) 1.25f else 1f).apply {
+                    leftMargin = dp(2f); rightMargin = dp(2f)
+                })
+        }
     }
 }
