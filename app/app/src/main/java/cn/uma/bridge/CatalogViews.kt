@@ -214,6 +214,9 @@ class PrepView(
                     ellipsize = TextUtils.TruncateAt.END
                     setPadding(0, dp(this@PrepView, 3f), 0, 0)
                 })
+                if (item != null && item.failRateDrop > 0) {
+                    holder.addView(tv("失败率↓${item.failRateDrop}%", 10f, Color.rgb(255, 205, 120)).apply { gravity = Gravity.CENTER })
+                }
                 rowView.addView(holder)
             }
             grid.addView(rowView)
@@ -471,7 +474,7 @@ class CatalogPageView(
                 val item = supportList[position]
                 image.setImageBitmap(AssetBitmaps.load(ctx, item.icon))
                 name.text = item.short
-                meta.text = "${item.rarityLabel} · ${item.type}"
+                meta.text = "${item.rarityLabel} · ${item.type}" + if (item.failRateDrop > 0) " · 失败率↓${item.failRateDrop}%" else ""
                 val sel = currentDeck.contains(item.id)
                 root.background = rounded(
                     if (sel) Color.rgb(32, 58, 86) else Color.rgb(18, 26, 44),

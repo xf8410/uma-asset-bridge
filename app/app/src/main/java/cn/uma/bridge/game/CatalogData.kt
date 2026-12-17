@@ -19,6 +19,7 @@ data class SupportItem(
     val rarity: Int,
     val type: String,
     val icon: String,
+    val failRateDrop: Int = 0,
 ) {
     val rarityLabel: String get() = when (rarity) { 1 -> "R"; 2 -> "SR"; 3 -> "SSR"; else -> "?" }
 }
@@ -43,7 +44,7 @@ object CatalogData {
                 val o = arr.getJSONObject(i)
                 add(SupportItem(
                     o.getInt("id"), o.getString("name"), o.optString("short", o.getString("name")),
-                    o.optInt("rarity", 1), o.optString("type", ""), o.getString("icon"),
+                    o.optInt("rarity", 1), o.optString("type", ""), o.getString("icon"), o.optInt("failRateDrop", 0),
                 ))
             }
         }

@@ -40,7 +40,12 @@
 - 继承仅选择 2 名马娘并记录，不结算相性/因子/初始属性；序盘 T1–T2 引导剧情直接跳过到 T3。
 - 目标比赛不模拟具体赛程与名次，仅发放 SP+15 / 粉丝+5000 / 最低演目槽 +4 次分摊；休息 +20 体力，外出 +10 体力/干劲+1。
 - 不模拟自选比赛、友人外出、疾病、事件选项、技能灵感/技能购买。
-- **失败率/成功率**（v0.25.1 修正映射）：`x0 = single_mode_training.failure_rate / 10`（普通按演目顺序 速度101/耐力105/力量102/根性103/智力106 训练 Lv1–5；稽古按 5101–5105 演目 Lv1–10）；`base = 体力 < x0 ? clamp((100-体力)*(x0-体力)/40, 0, 99) : 0`；`final = base * (100 - scenarioDrop) / 100`，URA 本番与 901「不屈」体力阈值令 drop=100；成功率为 `100 - 失败率`。注意：`single_mode_training.failure_rate` 只提供阈值，二次曲线来自 umaai-next/umasim 的社区拟合式（其源码自述「粗略拟合」），并非官方公式；支援卡 `fail_rate_drop` / 良恶训练员 ±2 / 大失败双掷与 `training_fail` 事件尚未建模。
+- **失败率/成功率**（v0.26 复核）：`x0 = single_mode_training.failure_rate / 10`（普通按演目顺序 速度101/耐力105/力量102/根性103/智力106 训练 Lv1–5；稽古按 5101–5105 演目 Lv1–10）；`base = 体力 < x0 ? clamp((100-体力)*(x0-体力)/40, 0, 99) : 0`；`final = base * (100 - scenarioDrop) / 100`，URA 本番与 901「不屈」体力阈值令 drop=100；成功率为 `100 - 失败率`。注意：`single_mode_training.failure_rate` 只提供阈值，二次曲线来自 umaai-next/umasim 的社区拟合式（其源码自述「粗略拟合」），并非官方公式。
+- **v0.26 客户端/资源复核结论**：
+  - 官方客户端（`libil2cpp.so` + dump）：训练成败由服务端下发 `SingleModeCommandResult.result_state`，`SingleModeAPI.SendExecCommand` 只发请求；`SingleModeCommandInfo.failure_rate` 是服务端算好的失败率。客户端 `SingleModeTrainingFailureRateService.GetTrainingFailureRateIgnoreCharaEffect` 只做显示值扣减（`POOR_TRAINING_FAILURE_RATE=2`，按 `poor training` 角色效果扣 2/点），不计算基础失败率，也不在客户端对训练成败掷骰。因此育成 PRNG 属于服务端，master/CDN 无实现可对齐；本 app 的 `java.util.Random(seed)` 仅为本机替代。
+  - 支援卡 `TrainingFailureRateDown`(type=27)：master `support_card_effect_table` 共 23 张卡（均为 `support_card_type=2` 友人卡），满级（Lv50 列）数值 10%–30%；`support_card_unique_effect` 另有 4 条 type=27（20021/30021/30036/30078，value=10）未计入。已写入 `support_catalog.json` 的 `failRateDrop` 并在准备页/图鉴显示；因本引擎未建支援卡参与分布（效果仅在卡参与该训练位时生效），暂不并入结算公式。
+  - 失败判定按 umaai-matsuri：失败后再用同一失败率掷第二次，仍失败 → 大失败 `training_fail_low`（置生病/不擅长 `bad_trainer`），否则 `training_fail`；v0.26 已实装二掷与 `bad_trainer`（后续失败率 +2%），大失败属性/事件选项仍简化为 体力-5 干劲-1。`good_trainer`（失败率 -2%）字段与公式已留，但事件选项系统未建，暂无来源。
+  - 良/恶训练员 ±2 及 `training_fail` / `training_fail_low` 事件结构（事件 ID 4003/4004，选项概率与效果）来自 umaai-next/umaai-matsuri 的 `data/events.json`（社区逆向，不在 master 表）；master 中 `single_mode_training_effect` 的失败行仅查到 106/5105 的 体力+5（即扣 5 体力）。
 - **随机数**：`Scenario15Engine(data, seed, ...)` 用 `java.util.Random(seed)` 单局单一 PRNG 流（时间戳种子，入场/再来一局重取）；每次训练记录骰子 `rng.nextInt(10000)/100` 与失败率/成功率；追加稽古也走同一流；种子在界面日志显示，同种子可复现。这是替代实现，官方客户端 PRNG 算法/调用顺序不在 master/CDN 中，未对齐。
 - 剧本开始前流程（v0.25）：育成入口 → 剧本确认 → 担当马娘（175 全解锁，官方 `chara/chrXXXX/chr_icon_XXXX`）→ 支援卡编成 6 张（572 全解锁，官方 `supportcard/supportXXXXX/support_card_s_XXXXX`）→ 继承（简化：仅选 2 名，不结算相性/因子）→ 开始剧本 15。界面用原生 Android View + 官方 PNG，不再用 Canvas 画卡片/图标。
 - 教诲转成按默认预设自动配对；游戏内由玩家自选配对，机制上任意 2+3 组合可换成表驱动参数。

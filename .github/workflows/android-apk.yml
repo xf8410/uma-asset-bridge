@@ -58,18 +58,18 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.25.1.apk
-          ls -lh uma-bridge-v0.25.1.apk
-          sha256sum uma-bridge-v0.25.1.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.26.apk
+          ls -lh uma-bridge-v0.26.apk
+          sha256sum uma-bridge-v0.26.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.25.1
-          name: "Uma Bridge v0.25.1（Android debug APK）"
+          tag_name: app-v0.26
+          name: "Uma Bridge v0.26（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.25.1 新增育成准备流程 + 官方素材马娘/支援卡页面（默认全解锁）：
+            - v0.26 新增育成准备流程 + 官方素材马娘/支援卡页面（默认全解锁）：
               · 大厅「育成」/底栏「编组强化」→ 育成准备（剧本 15 → 担当马娘 → 支援卡编成 6 槽 → 继承简化 → 开始）
               · 马娘页面：175 只全解锁，官方 chr_icon PNG（资源卷 034），原生 GridView/ImageView 显示
               · 支援卡页面：572 张全解锁，官方 support_card_s PNG（资源卷 035/036），支持最多选 6 张作为编成并带入剧本
@@ -123,4 +123,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.25.1.apk
+          files: uma-bridge-v0.26.apk

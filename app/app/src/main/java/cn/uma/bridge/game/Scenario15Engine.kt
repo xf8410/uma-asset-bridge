@@ -71,6 +71,12 @@ class Scenario15Engine(
     var assistSupportLeft: Int = 0
         private set
     var forceSuccess: Boolean = false
+    /** 生病/不擅长训练（大失败 flag）：失败率 +2%，文档见 SCENARIO15_MECHANICS.md；暂未有治病/事件恢复路径 */
+    var badTrainer: Boolean = false
+        private set
+    /** 良训练员：失败率 -2%（事件选项可给；当前无事件系统，保留字段与公式） */
+    var goodTrainer: Boolean = false
+        private set
 
     // 永久骏大祭加成（发表会累计）
     var permFriendship: Int = 0
@@ -238,7 +244,7 @@ class Scenario15Engine(
         // 社区拟合失败率公式（umaai-next/umasim calc_training_failure_rate，源码自述粗略拟合；非官方公式）：
         // x0 = single_mode_training.failure_rate / 10（按演目顺序 速度101/耐力105/力量102/根性103/智力106 与当前等级）
         // base = (!(体力 < x0)) ? 0 : clamp((100 - 体力) * (x0 - 体力) / 40, 0, 99)
-        // final = base * (100 - scenarioDrop) / 100；URA 本番 / 不屈阈值 令 drop=100；编成支援卡 fail_rate_drop 暂未建模=0
+        // final = base * (100 - scenarioDrop) / 100 + 良/恶训练员 ±2；URA 本番 / 不屈阈值 令 drop=100；编成支援卡 fail_rate_drop 数据已入目录但参与分布未建模=0
         val failRate: Float = if (forceSuccess) 0f else {
             val drop = when {
                 isUraTurn() && keiko -> data.finalsAct.failRateDrop
@@ -250,7 +256,9 @@ class Scenario15Engine(
                 val row = if (keiko) data.keikoFailThresholds.getOrNull(actIndex) else data.normalFailThresholds.getOrNull(actIndex)
                 val x0 = (row?.getOrNull(levelIdx) ?: 520) / 10f
                 val base = (if (hp < x0) (100f - hp) * (x0 - hp) / 40f else 0f).coerceIn(0f, 99f)
-                (base * (100 - drop) / 100f).coerceIn(0f, 100f)
+                val bias = if (goodTrainer) -2f else if (badTrainer) 2f else 0f
+                // 社区拟合式：base × 卡面失败率下降 × 剧本失败率下降 + 良/恶训练员 ±2，夹 0..100
+                (base * (100 - drop) / 100f + bias).coerceIn(0f, 100f)
             }
         }
         val label = when {
@@ -279,9 +287,21 @@ class Scenario15Engine(
         val rateText = String.format(Locale.US, "失败%.1f%% 成功%.1f%%", p.failRate, 100f - p.failRate)
         val rollText = roll?.let { String.format(Locale.US, "骰子%.2f", it) } ?: "必成/免检"
         if (failed) {
+            // 二次判定：同失败率再掷一次，仍失败 → 大失败（training_fail_low，置生病/不擅长）
+            val roll2 = rng.nextInt(10000) / 100f
+            val bigFail = roll2 < p.failRate
+            val roll2Text = String.format(Locale.US, "二骰%.2f", roll2)
+            if (bigFail) {
+                badTrainer = true
+                goodTrainer = false
+            }
             hp = (hp - 5).coerceAtLeast(0)
             motivation = (motivation - 1).coerceAtLeast(1)
-            log("T$turn ${data.acts[actIndex].name} ${p.label}失败（$rateText，$rollText）：体力-5 干劲-1；演目槽/等级不变")
+            if (bigFail) {
+                log("T$turn ${data.acts[actIndex].name} ${p.label}大失败（$rateText，$rollText，$roll2Text < 失败率）：training_fail_low → 生病/不擅长（后续失败率+2%）；体力-5 干劲-1；演目槽/等级不变")
+            } else {
+                log("T$turn ${data.acts[actIndex].name} ${p.label}失败（$rateText，$rollText，$roll2Text ≥ 失败率）：training_fail；体力-5 干劲-1；演目槽/等级不变")
+            }
             advanceTurn()
             return false
         }
