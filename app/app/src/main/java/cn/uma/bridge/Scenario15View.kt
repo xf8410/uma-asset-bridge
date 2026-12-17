@@ -229,11 +229,11 @@ class Scenario15View(
         )
         for (i in actions.indices) {
             val x = 20f + i * 262f
-            val (title, sub, col, fn) = actions[i]
-            box(x, ay, x + 250f, ay + 84f, Color.rgb(24, 34, 58), col, 14f)
-            text(title, x + 125f, ay + 38f, 25f, col, true, Paint.Align.CENTER)
-            text(sub, x + 125f, ay + 66f, 15f, Color.rgb(175, 195, 220), false, Paint.Align.CENTER)
-            region(x, ay, x + 250f, ay + 84f) { fn() }
+            val btn = actions[i]
+            box(x, ay, x + 250f, ay + 84f, Color.rgb(24, 34, 58), btn.col, 14f)
+            text(btn.title, x + 125f, ay + 38f, 25f, btn.col, true, Paint.Align.CENTER)
+            text(btn.sub, x + 125f, ay + 66f, 15f, Color.rgb(175, 195, 220), false, Paint.Align.CENTER)
+            region(x, ay, x + 250f, ay + 84f) { btn.fn() }
         }
 
         // 日志面板
