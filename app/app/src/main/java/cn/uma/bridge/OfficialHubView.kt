@@ -734,7 +734,7 @@ private class HubCardGridAdapter(
         val ctx = parent!!.context
         val item = items[position]
         val tile = OfficialSupportListTile(ctx, item, false)
-        tile.layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odCtx(ctx, 96f))
+        tile.layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odSupportTileHeight(ctx, 56f))
         tile.setOnClickListener { onClick(item) }
         return tile
     }

@@ -87,3 +87,9 @@
   - 122 一起训练的其他支援卡下回合得意率 +60（无逐卡得意率/下回合状态）
 - 技能习得简化：不校验技能 hint/前置技能链，任意可习得技能只要有 SP 即可学习；116 类别按技能主效果 ability_type 划分（27=速度，31=加速，9=回复）。
 - 注意：公式依据 `umamusu.wiki/Module:Game/Supports/Data/Effects`（同步官方数据的社区模块）的 `getUniqueBonuses` 参数语义与卡片页数值，客户端 master/CDN 中不含服务器端结算代码；其他数据（卡面、参数、描述文）来自日服 2.33.5 master/CDN。
+
+## v0.33：支援卡片一覧全图比例修正、殿堂评价 298 级全量、育成 HUD 官方布局（2026-12）
+
+- 支援卡片一覧（编成选卡页 & 编成强化列表）：卡面 `catalog/support_card/<id>.webp` 为官方 300×400（3:4），改为按屏幕宽度与列间距动态算 5 列单元高度（`odSupportTileHeight(ctx, totalHorizontalDp)`），卡面 `FIT_XY` 完整显示不裁切；底部改官方白胶囊条「◆◆◆◆ + Lv50」；背景 `supportcard_bg_ssr/sr.png` 为 512×512 方形渐变底，仅随单元拉伸填充。编成页 2×3 槽位也改为 3:4（130dp 高）并 `FIT_XY` 完整显示卡面。
+- 殿堂评价：从 master `single_mode_rank` 导出全 298 级阈值到 `assets/game/rank_table.json`（G/G+/F/F+ ... SS/SS+/UG/UG1..UG9/UF..US/LG1..24/LF1..24/LE..LS 1..24，最高 LS24），与 `statusrank` 图集 298 个官方图标 00..297 一一对应并全部切图入 `assets/ui/official/rankicon_utx_ico_statusrank_XX.png`；`HallStore.rankFor(ctx, score)` 二分查找完整等级；旧殿堂记录载入时按分数重算等级/图标（含 LF24=104800 / LF=91400）。
+- 育成内 UI（`Scenario15View`）：不再用 5 条大蓝条铺满屏幕。改为官方实机 HUD 结构：顶部官方色板染蓝条 + 白页签「トレーニング」+ 第二行日期/阶段/官方 HP 条；中央用官方教室背景 `bg_classroom.jpg` + 官方角色立绘 `catalog/chara/<id>.png` 全图；左侧紧凑「演目」5 行列表（可点选，当前项粉框高亮）；下方 5 个官方圆形按钮底 `common_utx_btn_circle_m_00_sl.png` 染色 + 官方属性图标 `common_utx_ico_charastatus_0x.png` 选择训练；官方训练按钮 `single_utx_btn_training_main_00.png` 执行；底部官方指令按钮 休息/外出/目標比賽/スキル/ログ/戻る；机制日志与详细属性移到「ログ」浮层，技能习得浮层保留。

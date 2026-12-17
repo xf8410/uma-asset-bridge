@@ -205,7 +205,7 @@ class OfficialCardTile(
         }
         addView(border, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val art = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_XY
             val bmp = odAsset(context, "catalog/support_card/${item.id}.webp")
                 ?: odAsset(context, item.icon)
             setImageBitmap(bmp)
@@ -266,6 +266,12 @@ class OfficialCardTile(
     }
 }
 
+/** 5 列支援卡片列表：按屏幕宽度与官方卡面 300×400（3:4）计算单元高度，完整显示卡面不裁切。 */
+fun odSupportTileHeight(ctx: Context, totalHorizontalDp: Float = 52f): Int {
+    val wpx = (ctx.resources.displayMetrics.widthPixels - odCtx(ctx, totalHorizontalDp)).coerceAtLeast(1) / 5
+    return (wpx * 4f / 3f).toInt().coerceAtLeast(odCtx(ctx, 60f))
+}
+
 /** 支援卡片一覧 5 列紧凑卡：官方卡面 + 官方稀有度边框 + SSR/属性图标 + 突破◆/Lv50（同游戏列表样式） */
 class OfficialSupportListTile(
     context: Context,
@@ -282,10 +288,10 @@ class OfficialSupportListTile(
             if (item.rarityLabel == "R") setColorFilter(PorterDuffColorFilter(Color.rgb(165, 182, 200), PorterDuff.Mode.MULTIPLY))
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_XY
             setImageBitmap(odAsset(context, "catalog/support_card/${item.id}.webp") ?: odAsset(context, item.icon))
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
-            val ins = odCtx(context, 2f); setMargins(ins, ins, ins, ins)
+            val ins = odCtx(context, 1f); setMargins(ins, ins, ins, ins)
         })
 
         // 左上稀有度：官方色板 tint + 白字
@@ -333,22 +339,23 @@ class OfficialSupportListTile(
             })
         }
 
-        // 底部：突破 ◆◆◆◆ + Lv50（白字深描边，直接压在卡面上）
+        // 底部：官方白色胶囊条（◆◆◆◆ + 深色 Lv50，同官方「支援卡片一覧」截图）
         val bottom = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            setPadding(odCtx(context, 2f), 0, odCtx(context, 3f), odCtx(context, 2f))
+            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
+            setPadding(odCtx(context, 2f), 0, odCtx(context, 2f), 0)
+            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 7f, d)
         }
-        bottom.addView(odText(context, "◆◆◆◆", 5.8f, Color.rgb(126, 224, 255), true).apply {
-            setShadowLayer(2f, 0f, 1f, 0xCC241A2E.toInt())
+        bottom.addView(odText(context, "◆◆◆◆", 5.6f, Color.rgb(86, 170, 224), true).apply {
             includeFontPadding = false
         })
-        bottom.addView(odText(context, "Lv50", 8f, Color.WHITE, true).apply {
-            setShadowLayer(2.5f, 0f, 1f, 0xDD241A2E.toInt())
+        bottom.addView(odText(context, "Lv50", 8f, Color.rgb(64, 66, 80), true).apply {
             includeFontPadding = false
             setPadding(odCtx(context, 3f), 0, 0, 0)
         })
-        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, odCtx(context, 17f), Gravity.BOTTOM).apply {
+            leftMargin = odCtx(context, 3f); rightMargin = odCtx(context, 3f); bottomMargin = odCtx(context, 3f)
+        })
 
         if (selected) {
             foreground = odRounded(Color.TRANSPARENT, Color.rgb(255, 186, 56), 3f, 6f, d)
@@ -812,7 +819,7 @@ class OfficialDeckView(
             for (c in 0 until 3) {
                 val slot = row * 3 + c
                 val slotView = FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, odCtx(context, 142f), 1f).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, odCtx(context, 130f), 1f).apply {
                         setMargins(odCtx(context, 4f), odCtx(context, 2f), odCtx(context, 4f), odCtx(context, 2f))
                     }
                     isClickable = true
@@ -875,7 +882,7 @@ class OfficialDeckView(
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val item = items[position]
             val tile = OfficialSupportListTile(ctx, item, item.id == selectedId)
-            tile.layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odCtx(ctx, 96f))
+            tile.layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, odSupportTileHeight(ctx, 52f))
             tile.setOnClickListener { onPick(item) }
             return tile
         }
