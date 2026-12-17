@@ -116,7 +116,7 @@ class OfficialHubView(
             }, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             ribbon.addView(odText(context, title, 18f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
-                setShadowLayer(3f, 0f, 1.5f, 0x66000000)
+                setShadowLayer(3f, 0f, 1.5f, 0x66000000.toInt())
             }, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
                 topMargin = dp(2f)
             })
@@ -198,7 +198,6 @@ class OfficialHubView(
             val hero = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageBitmap(odAsset(context, curChara.icon))
-                setShadowLayer(8f, 0f, 4f, 0x55000000)
             }
             content.addView(hero, LinearLayout.LayoutParams(dp(190f), dp(190f)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -437,7 +436,7 @@ class OfficialHubView(
         head.addView(odText(context, "支援卡片一覧", 16f, Color.WHITE, true).apply {
             setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
             background = odRounded(Color.rgb(118, 92, 170), 0, 0f, 8f, resources.displayMetrics.density)
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START))
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
         panel.addView(head, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         val grid = GridView(context).apply {
@@ -675,11 +674,11 @@ class OfficialHubView(
         panel.addView(grid, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         foot.addView(odText(context, "登録數 ${charaList.size}/${charaList.size}", 10f, Color.rgb(255, 255, 255), true).apply {
-            setShadowLayer(2f, 0f, 1f, 0x88000000)
+            setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
         })
         foot.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         foot.addView(odText(context, "篩選 OFF　登録日期　降序", 10f, Color.rgb(255, 255, 255), true).apply {
-            setShadowLayer(2f, 0f, 1f, 0x88000000)
+            setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
         })
         panel.addView(foot)
         content.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -830,7 +829,7 @@ private class HubCharaGridAdapter(
             ellipsize = TextUtils.TruncateAt.END
             includeFontPadding = false
             setPadding(0, (2f * d).toInt(), 0, 0)
-            if (hall) setShadowLayer(2f, 0f, 1f, 0x88000000)
+            if (hall) setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         return col
     }
