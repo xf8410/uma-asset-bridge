@@ -78,6 +78,14 @@ fun odAsset(ctx: Context, path: String): android.graphics.Bitmap? = AssetBitmaps
 
 fun odOfficial(ctx: Context, name: String): android.graphics.Bitmap? = AssetBitmaps.load(ctx, "ui/official/$name")
 
+/** 官方 UI 底板/按钮素材直接作为 View 背景（可选用官方白/灰底染色，不再用 GradientDrawable 自绘圆角块）。 */
+fun odBg(ctx: Context, name: String, tint: Int? = null): android.graphics.drawable.BitmapDrawable? {
+    val bmp = odOfficial(ctx, name) ?: return null
+    return android.graphics.drawable.BitmapDrawable(ctx.resources, bmp).apply {
+        if (tint != null) setColorFilter(tint, PorterDuff.Mode.SRC_IN)
+    }
+}
+
 /** 官方白色半透明页头 + 官方绿色返回按钮（common_utx_btn_arrow_m_00 旋转 180°）+ 居中标题 */
 class OfficialScaffold(
     context: Context,
@@ -150,7 +158,6 @@ private class OfficialPillButton(
         }
         addView(tv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         minimumHeight = odCtx(context, 44f)
-        background = odRounded(Color.TRANSPARENT, 0, 0f, 18f, d)
         isClickable = true
         setOnClickListener { onClick() }
     }
@@ -218,9 +225,9 @@ class OfficialCardTile(
         val rarity = odText(context, item.rarityLabel, if (compact) 8.5f else 9.5f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             setPadding(odCtx(context, 4f), odCtx(context, 1f), odCtx(context, 4f), odCtx(context, 1f))
-            background = odRounded(
-                if (item.rarityLabel == "SSR") Color.rgb(196, 96, 180) else if (item.rarityLabel == "SR") Color.rgb(96, 142, 208) else Color.rgb(126, 146, 168),
-                0, 0f, 4f, d
+            background = odBg(
+                context, "common_utx_frm_btnstatus_00_sl.png",
+                if (item.rarityLabel == "SSR") Color.rgb(196, 96, 180) else if (item.rarityLabel == "SR") Color.rgb(96, 142, 208) else Color.rgb(126, 146, 168)
             )
         }
         addView(rarity, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.TOP).apply {
@@ -229,7 +236,7 @@ class OfficialCardTile(
         if (item.kind >= 2) {
             val badge = odText(context, if (item.kind == 3) "チーム" else "友人", if (compact) 7f else 8f, Color.WHITE, true).apply {
                 setPadding(odCtx(context, 4f), odCtx(context, 1f), odCtx(context, 4f), odCtx(context, 1f))
-                background = odRounded(if (item.kind == 3) Color.rgb(76, 142, 208) else Color.rgb(240, 96, 150), 0, 0f, 4f, d)
+                background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", if (item.kind == 3) Color.rgb(76, 142, 208) else Color.rgb(240, 96, 150))
             }
             addView(badge, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
                 rightMargin = odCtx(context, 4f); topMargin = odCtx(context, 4f)
@@ -240,7 +247,7 @@ class OfficialCardTile(
                 orientation = LinearLayout.VERTICAL
                 setGravity(Gravity.CENTER_VERTICAL)
                 setPadding(odCtx(context, 4f), odCtx(context, 2f), odCtx(context, 4f), odCtx(context, 2f))
-                background = odRounded(0xDDFFFFFF.toInt(), 0, 0f, 5f, d)
+                background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
             }
             val name = odText(context, item.short, 9.5f, Color.rgb(58, 47, 37), true).apply {
                 maxLines = 1
@@ -332,7 +339,7 @@ class OfficialSupportListTile(
         } else if (item.kind >= 2) {
             val badge = odText(context, if (item.kind == 3) "チーム" else "友人", 6.2f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
-                background = odRounded(if (item.kind == 3) Color.rgb(76, 142, 208) else Color.rgb(240, 150, 70), Color.WHITE, 1f, 4f, d)
+                background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", if (item.kind == 3) Color.rgb(76, 142, 208) else Color.rgb(240, 150, 70))
             }
             addView(badge, LayoutParams(odCtx(context, 28f), odCtx(context, 14f), Gravity.END or Gravity.TOP).apply {
                 rightMargin = odCtx(context, 3f); topMargin = odCtx(context, 3f)
@@ -344,7 +351,7 @@ class OfficialSupportListTile(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
             setPadding(odCtx(context, 2f), 0, odCtx(context, 2f), 0)
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 7f, d)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         bottom.addView(odText(context, "◆◆◆◆", 5.6f, Color.rgb(86, 170, 224), true).apply {
             includeFontPadding = false
@@ -358,7 +365,12 @@ class OfficialSupportListTile(
         })
 
         if (selected) {
-            foreground = odRounded(Color.TRANSPARENT, Color.rgb(255, 186, 56), 3f, 6f, d)
+            addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, "single_utx_ico_actionflow_check_00.png"))
+            }, LayoutParams(odCtx(context, 18f), odCtx(context, 18f), Gravity.END or Gravity.TOP).apply {
+                rightMargin = odCtx(context, 4f); topMargin = odCtx(context, 22f)
+            })
         }
         isClickable = true
     }
@@ -371,11 +383,13 @@ private class OfficialCharaTile(
 ) : FrameLayout(context) {
     init {
         val d = resources.displayMetrics.density
-        background = odRounded(
-            Color.rgb(255, 255, 255),
-            if (selected) Color.rgb(255, 190, 70) else Color.rgb(214, 222, 234),
-            if (selected) 3f else 1.2f, 8f, d
-        )
+        background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
+        if (selected) addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "single_utx_ico_actionflow_check_00.png"))
+        }, LayoutParams(odCtx(context, 16f), odCtx(context, 16f), Gravity.END or Gravity.TOP).apply {
+            rightMargin = odCtx(context, 3f); topMargin = odCtx(context, 3f)
+        })
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -432,7 +446,7 @@ private class OfficialCharaPickerPage(
 
     init {
         val panel = FrameLayout(context).apply {
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -450,7 +464,7 @@ private class OfficialCharaPickerPage(
         col.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val detailBox = FrameLayout(context).apply {
-            background = odRounded(Color.rgb(246, 248, 252), Color.rgb(220, 228, 240), 1.2f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
             setPadding(odCtx(context, 10f), odCtx(context, 5f), odCtx(context, 10f), odCtx(context, 5f))
         }
         detail.gravity = Gravity.CENTER_VERTICAL
@@ -551,7 +565,7 @@ class OfficialDeckView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(odCtx(context, 8f), odCtx(context, 6f), odCtx(context, 8f), odCtx(context, 10f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 20f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
 
         // 官方绿条 teambuilding_name_bg_03
@@ -649,7 +663,7 @@ class OfficialDeckView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 4f))
-            background = odRounded(0xEFFFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val grid = GridView(context).apply {
             numColumns = 5
@@ -675,13 +689,13 @@ class OfficialDeckView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(odCtx(context, 8f), 0, odCtx(context, 8f), 0)
-            background = odRounded(0xD93E3A48.toInt(), 0, 0f, 6f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
-        foot.addView(odText(context, "持有數　${supportList.size}/${supportList.size}", 9.5f, Color.WHITE, true))
+        foot.addView(odText(context, "持有數　${supportList.size}/${supportList.size}", 9.5f, Color.rgb(86, 74, 62), true))
         foot.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        foot.addView(odText(context, "篩選：OFF", 9.5f, Color.WHITE, true))
-        foot.addView(odText(context, "　開放上限", 9.5f, Color.WHITE, true))
-        foot.addView(odText(context, "　降序", 9.5f, Color.WHITE, true))
+        foot.addView(odText(context, "篩選：OFF", 9.5f, Color.rgb(86, 74, 62), true))
+        foot.addView(odText(context, "　開放上限", 9.5f, Color.rgb(86, 74, 62), true))
+        foot.addView(odText(context, "　降序", 9.5f, Color.rgb(86, 74, 62), true))
         panel.addView(foot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 26f)))
 
         root.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
@@ -936,7 +950,7 @@ class OfficialScenarioSelectView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(odCtx(context, 12f), odCtx(context, 8f), odCtx(context, 12f), odCtx(context, 12f))
-            background = odRounded(0xF0FFFFFF.toInt(), 0, 0f, 18f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val greenBar = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 34f))
@@ -1016,11 +1030,11 @@ class OfficialTraineeSelectView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(odCtx(context, 10f), odCtx(context, 10f), odCtx(context, 10f), odCtx(context, 10f))
-            background = odRounded(0xF0FFFFFF.toInt(), 0, 0f, 18f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val cur = charaById(charaId)
         val iconBox = FrameLayout(context).apply {
-            background = odRounded(Color.WHITE, Color.rgb(255, 190, 86), 3f, 14f, resources.displayMetrics.density)
+            background = odBg(context, "supportcard_bg_ssr.png")
             setPadding(odCtx(context, 3f), odCtx(context, 3f), odCtx(context, 3f), odCtx(context, 3f))
         }
         iconBox.addView(ImageView(context).apply {
@@ -1058,7 +1072,7 @@ class OfficialTraineeSelectView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(odCtx(context, 10f), odCtx(context, 8f), odCtx(context, 10f), odCtx(context, 10f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 18f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = odCtx(context, 10f)
             }
@@ -1085,7 +1099,7 @@ class OfficialTraineeSelectView(
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 6f), odCtx(context, 8f))
-                background = odRounded(Color.rgb(247, 249, 253), Color.rgb(214, 224, 240), 1.5f, 12f, resources.displayMetrics.density)
+                background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins(odCtx(context, 4f), 0, odCtx(context, 4f), 0)
                 }
@@ -1130,7 +1144,7 @@ class OfficialTraineeSelectView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(odCtx(context, 14f), odCtx(context, 6f), odCtx(context, 14f), odCtx(context, 10f))
-            background = odRounded(0xE6FFFFFF.toInt(), 0, 0f, 14f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val backBtn = OfficialPillButton(context, "戻る", false) { onBack() }
         bottom.addView(backBtn, LinearLayout.LayoutParams(0, odCtx(context, 46f), 1f).apply { rightMargin = odCtx(context, 5f) })
@@ -1205,7 +1219,7 @@ class OfficialStartConfirmView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(odCtx(context, 10f), odCtx(context, 8f), odCtx(context, 10f), odCtx(context, 12f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 18f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val bar = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, odCtx(context, 34f))
@@ -1262,7 +1276,7 @@ class OfficialStartConfirmView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(odCtx(context, 14f), odCtx(context, 6f), odCtx(context, 14f), odCtx(context, 10f))
-            background = odRounded(0xE6FFFFFF.toInt(), 0, 0f, 14f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val backBtn = OfficialPillButton(context, "戻る", false) { onBack() }
         bottom.addView(backBtn, LinearLayout.LayoutParams(0, odCtx(context, 46f), 1f).apply { rightMargin = odCtx(context, 5f) })

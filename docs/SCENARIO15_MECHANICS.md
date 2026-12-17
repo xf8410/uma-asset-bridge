@@ -93,3 +93,9 @@
 - 支援卡片一覧（编成选卡页 & 编成强化列表）：卡面 `catalog/support_card/<id>.webp` 为官方 300×400（3:4），改为按屏幕宽度与列间距动态算 5 列单元高度（`odSupportTileHeight(ctx, totalHorizontalDp)`），卡面 `FIT_XY` 完整显示不裁切；底部改官方白胶囊条「◆◆◆◆ + Lv50」；背景 `supportcard_bg_ssr/sr.png` 为 512×512 方形渐变底，仅随单元拉伸填充。编成页 2×3 槽位也改为 3:4（130dp 高）并 `FIT_XY` 完整显示卡面。
 - 殿堂评价：从 master `single_mode_rank` 导出全 298 级阈值到 `assets/game/rank_table.json`（G/G+/F/F+ ... SS/SS+/UG/UG1..UG9/UF..US/LG1..24/LF1..24/LE..LS 1..24，最高 LS24），与 `statusrank` 图集 298 个官方图标 00..297 一一对应并全部切图入 `assets/ui/official/rankicon_utx_ico_statusrank_XX.png`；`HallStore.rankFor(ctx, score)` 二分查找完整等级；旧殿堂记录载入时按分数重算等级/图标（含 LF24=104800 / LF=91400）。
 - 育成内 UI（`Scenario15View`）：不再用 5 条大蓝条铺满屏幕。改为官方实机 HUD 结构：顶部官方色板染蓝条 + 白页签「トレーニング」+ 第二行日期/阶段/官方 HP 条；中央用官方教室背景 `bg_classroom.jpg` + 官方角色立绘 `catalog/chara/<id>.png` 全图；左侧紧凑「演目」5 行列表（可点选，当前项粉框高亮）；下方 5 个官方圆形按钮底 `common_utx_btn_circle_m_00_sl.png` 染色 + 官方属性图标 `common_utx_ico_charastatus_0x.png` 选择训练；官方训练按钮 `single_utx_btn_training_main_00.png` 执行；底部官方指令按钮 休息/外出/目標比賽/スキル/ログ/戻る；机制日志与详细属性移到「ログ」浮层，技能习得浮层保留。
+
+## v0.34：去除自绘圆角块，统一改官方底板素材（2026-12）
+
+- 新增 `odBg(ctx, name, tint)`：官方 PNG 底板/按钮/色板直接作为 View 背景（可官方色板染色），替换 `Scenario15View`、`OfficialHubView`、`OfficialViews` 中全部 `odRounded` / `GradientDrawable` 自绘圆角块（检查结果：三文件自绘调用 0 处）。
+- 具体替换：白色面板 → `common_utx_frm_info_bg_00_sl.png`；页签/页头 → `single_utx_frm_status_chara_00_sl.png`；小胶囊/阶段/等级/技能按钮/必成/HP → `common_utx_frm_btnstatus_00_sl.png` 染色；白色按钮 → `home_utx_btn_home_sub_02.png`；选中行/横幅 → `home_utx_btn_home_sub_03.png` / `common_utx_frm_ribbon_02_sl.png`；顶部 HUD → `home_utx_frm_timebase_00_sl.png`；紫色标题 → `common_utx_frm_colorplate_00_sl.png` 染紫；深色条 → `common_utx_frm_header_00_sl.png` 染深；支援卡稀有度/属性/好友徽章 → `common_utx_frm_btnstatus_00_sl.png` 染色 + 官方属性图标；选中标记 → 官方 `single_utx_ico_actionflow_check_00.png`（不再用自绘黄框）。
+- 编成选卡页底部状态条改官方白底深字样式（同官方「支援卡片一覧」截图），面板与脚注均使用官方底图。

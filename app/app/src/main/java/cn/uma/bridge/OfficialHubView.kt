@@ -79,7 +79,7 @@ class OfficialHubView(
 
         // 顶部 HUD（截图顶部白色半透明条：TEAM RANK / TP / RP / 金币 / 萝卜 / 選單）
         val hud = FrameLayout(context).apply {
-            background = odRounded(0xD9FFFFFF.toInt(), 0, 0f, 0f, resources.displayMetrics.density)
+            background = odBg(context, "home_utx_frm_timebase_00_sl.png")
         }
         root.addView(hud, LayoutParams(LayoutParams.MATCH_PARENT, dp(26f), Gravity.TOP).apply {
             leftMargin = dp(6f); rightMargin = dp(6f); topMargin = dp(5f)
@@ -154,7 +154,7 @@ class OfficialHubView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 10f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val labels = listOf("編組強化", "故事", "主頁面", "競賽", "轉蛋")
         val icons = listOf(
@@ -432,14 +432,19 @@ class OfficialHubView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val head = FrameLayout(context)
-        head.addView(odText(context, "支援卡片一覧", 16f, Color.WHITE, true).apply {
-            setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
-            background = odRounded(Color.rgb(118, 92, 170), 0, 0f, 8f, resources.displayMetrics.density)
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.START })
-        panel.addView(head, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(Color.rgb(112, 88, 164), PorterDuff.Mode.SRC_IN)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        head.addView(odText(context, "支援卡片一覧", 15f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14f), 0, 0, 0)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        panel.addView(head, LinearLayout.LayoutParams(dp(160f), dp(36f)).apply { gravity = Gravity.START })
 
         val grid = GridView(context).apply {
             numColumns = 5
@@ -485,17 +490,17 @@ class OfficialHubView(
         }
         tabs.addView(odText(context, "強化Lv", 14f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            background = odRounded(Color.rgb(236, 92, 150), 0, 0f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", Color.rgb(236, 92, 150))
         }, LinearLayout.LayoutParams(dp(120f), dp(36f)).apply { rightMargin = dp(6f) })
         tabs.addView(odText(context, "開放上限", 14f, Color.rgb(92, 80, 96), true).apply {
             gravity = Gravity.CENTER
-            background = odRounded(0xE6FFFFFF.toInt(), 0, 0f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "home_utx_btn_home_sub_02.png")
         }, LinearLayout.LayoutParams(dp(120f), dp(36f)))
         content.addView(tabs)
 
         val top = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 12f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
             setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
         }
         if (item != null) {
@@ -514,7 +519,7 @@ class OfficialHubView(
                 gravity = Gravity.CENTER
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setPadding(dp(3f), dp(1f), dp(3f), dp(2f))
-                background = odRounded(0xBB241E2E.toInt(), 0, 0f, 0f, resources.displayMetrics.density)
+                background = odBg(context, "common_utx_frm_header_00_sl.png", 0xCC241E2E.toInt())
             }, LayoutParams(LayoutParams.MATCH_PARENT, dp(17f), Gravity.BOTTOM))
             top.addView(cardBox, LinearLayout.LayoutParams(dp(118f), dp(158f)))
 
@@ -557,7 +562,7 @@ class OfficialHubView(
         // 粉色「支援協力加成」按钮
         val bonus = odText(context, "支援協力加成  ${if (eff != null) fmt2(eff.youQing + eff.xunLian + eff.bonus.sum() * 1f) else "0.00"}%", 14f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            background = odRounded(Color.rgb(240, 112, 168), 0, 0f, 10f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", Color.rgb(240, 112, 168))
         }
         content.addView(bonus, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(42f)).apply {
             topMargin = dp(6f)
@@ -586,7 +591,7 @@ class OfficialHubView(
         }
         bottom.addView(odText(context, "選擇", 15f, Color.rgb(64, 52, 44), true).apply {
             gravity = Gravity.CENTER
-            background = odRounded(0xF2FFFFFF.toInt(), Color.rgb(210, 198, 214), 1.2f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "home_utx_btn_home_sub_02.png")
             isClickable = true
             setOnClickListener {
                 if (item != null) {
@@ -614,13 +619,19 @@ class OfficialHubView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
-        val head = odText(context, "育成賽馬娘一覧・開放", 15f, Color.WHITE, true).apply {
-            setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
-            background = odRounded(Color.rgb(118, 92, 170), 0, 0f, 8f, resources.displayMetrics.density)
-        }
-        panel.addView(head, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        val head = FrameLayout(context)
+        head.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
+            colorFilter = PorterDuffColorFilter(Color.rgb(112, 88, 164), PorterDuff.Mode.SRC_IN)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        head.addView(odText(context, "育成賽馬娘一覧・開放", 13.5f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), 0, 0, 0)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        panel.addView(head, LinearLayout.LayoutParams(dp(178f), dp(34f)).apply { gravity = Gravity.START })
         val grid = GridView(context).apply {
             numColumns = 5
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -653,7 +664,7 @@ class OfficialHubView(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
-            background = odRounded(0xEFFFFFFF.toInt(), 0, 0f, 16f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         // 官方色板 sprite 染蓝 + 白字标题（同游戏蓝色标题牌）
         val head = FrameLayout(context)
@@ -793,10 +804,7 @@ private class HubCharaGridAdapter(
             gravity = Gravity.CENTER
             includeFontPadding = false
             setPadding(0, (1f * d).toInt(), 0, (1f * d).toInt())
-            background = GradientDrawable().apply {
-                cornerRadius = 3f * d
-                setColor(if (hall) Color.rgb(238, 138, 60) else Color.rgb(76, 124, 208))
-            }
+            background = odBg(ctx, "common_utx_frm_btnstatus_00_sl.png", if (hall) Color.rgb(238, 138, 60) else Color.rgb(76, 124, 208))
         }
         box.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
             leftMargin = (3f * d).toInt(); rightMargin = (3f * d).toInt(); topMargin = (3f * d).toInt()
@@ -809,10 +817,7 @@ private class HubCharaGridAdapter(
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                background = GradientDrawable().apply {
-                    cornerRadius = 3f * d
-                    setColor(0xCC2A3448.toInt())
-                }
+                background = odBg(ctx, "common_utx_frm_btnstatus_00_sl.png", 0xCC2A3448.toInt())
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
                 leftMargin = (3f * d).toInt(); rightMargin = (3f * d).toInt(); bottomMargin = (3f * d).toInt()
             })

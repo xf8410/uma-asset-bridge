@@ -108,7 +108,7 @@ class Scenario15View(
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = odRounded(Color.WHITE, 0, 0f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "single_utx_frm_status_chara_00_sl.png")
         }
         bar.addView(tab, LayoutParams(dp(110f), dp(30f), Gravity.START or Gravity.CENTER_VERTICAL).apply {
             leftMargin = dp(4f)
@@ -123,9 +123,9 @@ class Scenario15View(
         bar.addView(odText(context, "必成 ${if (engine.forceSuccess) "ON" else "OFF"}", 8.5f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             maxLines = 1
-            background = odRounded(
-                if (engine.forceSuccess) Color.rgb(214, 96, 142) else Color.rgb(104, 128, 164),
-                0, 0f, 8f, resources.displayMetrics.density
+            background = odBg(
+                context, "common_utx_frm_btnstatus_00_sl.png",
+                if (engine.forceSuccess) Color.rgb(214, 96, 142) else Color.rgb(104, 128, 164)
             )
             isClickable = true
             setOnClickListener { engine.toggleForceSuccess(); refresh() }
@@ -149,7 +149,7 @@ class Scenario15View(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7f), 0, dp(7f), 0)
-            background = odRounded(0xEFFFFFFF.toInt(), 0, 0f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         sub.addView(odText(context, "T${engine.turn}/78 第${info.year}年${info.month}月${if (info.half == 1) "前半" else "後半"}", 8.6f, Color.rgb(54, 66, 92), true).apply {
             maxLines = 1
@@ -163,7 +163,7 @@ class Scenario15View(
         sub.addView(odText(context, engine.phaseLabel(), 7.8f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(5f), dp(1f), dp(5f), dp(1f))
-            background = odRounded(phaseColor, 0, 0f, 6f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", phaseColor)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = dp(4f)
         })
@@ -172,11 +172,11 @@ class Scenario15View(
             setImageBitmap(odOfficial(context, "single2_utx_ico_single_hp_gauge_arrow_limit_00.png"))
         }, LinearLayout.LayoutParams(dp(13f), dp(12f)).apply { leftMargin = dp(5f) })
         val track = FrameLayout(context).apply {
-            background = odRounded(Color.rgb(218, 226, 238), 0, 0f, 4f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_list_base_05_sl.png", Color.rgb(218, 226, 238))
         }
         val ratio = (engine.hp.toFloat() / engine.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
         track.addView(View(context).apply {
-            background = odRounded(if (engine.hp < 30) Color.rgb(238, 96, 96) else Color.rgb(92, 194, 124), 0, 0f, 4f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", if (engine.hp < 30) Color.rgb(238, 96, 96) else Color.rgb(92, 194, 124))
         }, LayoutParams((dp(54f) * ratio).toInt().coerceAtLeast(0), dp(7f), Gravity.START or Gravity.CENTER_VERTICAL))
         sub.addView(track, LinearLayout.LayoutParams(dp(54f), dp(10f)).apply { leftMargin = dp(3f) })
         sub.addView(odText(context, " ${engine.hp}/${engine.maxHp}", 8.4f, if (engine.hp < 30) Color.rgb(214, 58, 58) else Color.rgb(44, 116, 78), true))
@@ -206,7 +206,7 @@ class Scenario15View(
         val left = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(5f), dp(4f), dp(5f), dp(4f))
-            background = odRounded(0xF0FFFFFF.toInt(), 0, 0f, 10f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         left.addView(odText(context, "演目", 9.2f, Color.rgb(66, 74, 96), true).apply {
             setPadding(dp(3f), 0, 0, dp(2f))
@@ -218,11 +218,7 @@ class Scenario15View(
             val item = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4f), dp(2f), dp(4f), dp(2f))
-                background = odRounded(
-                    if (sel) 0xFFFFE4F1.toInt() else 0x00FFFFFF,
-                    if (sel) Color.rgb(232, 116, 170) else 0,
-                    if (sel) 1.2f else 0f, 7f, resources.displayMetrics.density
-                )
+                background = if (sel) odBg(context, "home_utx_btn_home_sub_03.png") else null
                 isClickable = true
                 setOnClickListener { selectedTrain = i; refresh() }
             }
@@ -232,14 +228,16 @@ class Scenario15View(
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             title.addView(odText(context, "Lv${act.level}", 7.6f, Color.WHITE, true).apply {
                 setPadding(dp(3f), dp(1f), dp(3f), dp(1f))
-                background = odRounded(statTints[i], 0, 0f, 5f, resources.displayMetrics.density)
+                background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", statTints[i])
             })
             item.addView(title)
             val gauge = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2f), 0, 0) }
             for (g in 0 until 8) {
                 val filled = g < act.gauge
-                gauge.addView(View(context).apply {
-                    background = odRounded(if (filled) statColors[i] else Color.rgb(226, 232, 242), 0, 0f, 2f, resources.displayMetrics.density)
+                gauge.addView(ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    setImageBitmap(odOfficial(context, "common_utx_frm_list_base_05_sl.png"))
+                    colorFilter = PorterDuffColorFilter(if (filled) statColors[i] else Color.rgb(226, 232, 242), PorterDuff.Mode.SRC_IN)
                 }, LinearLayout.LayoutParams(dp(8f), dp(5f)).apply { rightMargin = dp(2f) })
             }
             item.addView(gauge)
@@ -259,7 +257,7 @@ class Scenario15View(
             ).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(8f), dp(5f), dp(8f), dp(5f))
-                background = odRounded(Color.rgb(226, 132, 62), 0, 0f, 10f, resources.displayMetrics.density)
+                background = odBg(context, "common_utx_frm_ribbon_02_sl.png")
                 isClickable = true
                 setOnClickListener {
                     engine = Scenario15Engine(data, System.currentTimeMillis(), traineeName, deckLabel, deckEffects, skillCatalog)
@@ -281,7 +279,7 @@ class Scenario15View(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4f), 0, dp(4f), 0)
-            background = odRounded(0xEBFFFFFF.toInt(), 0, 0f, 8f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         for (i in 0 until 5) {
             val cell = LinearLayout(context).apply {
@@ -314,8 +312,13 @@ class Scenario15View(
             val btn = FrameLayout(context).apply {
                 isClickable = true
                 setOnClickListener { selectedTrain = i; refresh() }
-                if (sel) foreground = odRounded(Color.TRANSPARENT, Color.rgb(255, 196, 64), 2.2f, 12f, resources.displayMetrics.density)
             }
+            if (sel) btn.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, "single_utx_ico_actionflow_check_00.png"))
+            }, LayoutParams(dp(15f), dp(15f), Gravity.END or Gravity.TOP).apply {
+                rightMargin = dp(4f); topMargin = dp(3f)
+            })
             btn.addView(ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_XY
                 setImageBitmap(odOfficial(context, "common_utx_btn_circle_m_00_sl.png"))
@@ -348,17 +351,17 @@ class Scenario15View(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8f), dp(4f), dp(6f), dp(4f))
-            background = odRounded(0xF4FFFFFF.toInt(), 0, 0f, 12f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val info = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val titleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         titleRow.addView(odText(context, "#${selectedTrain + 1} ${def.name}（${def.trainName}）Lv${act.level}", 10f, Color.rgb(48, 56, 78), true).apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(odText(context, "改派", 8f, Color.WHITE, true).apply {
+        titleRow.addView(odText(context, "改派", 8f, Color.rgb(38, 76, 142), true).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(6f), dp(2f), dp(6f), dp(2f))
-            background = odRounded(Color.rgb(72, 124, 188), 0, 0f, 6f, resources.displayMetrics.density)
+            setPadding(dp(10f), dp(2f), dp(10f), dp(2f))
+            background = odBg(context, "home_utx_btn_home_sub_02.png")
             isClickable = true
             setOnClickListener { engine.cycleAdvice(selectedTrain); refresh() }
         })
@@ -460,7 +463,7 @@ class Scenario15View(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8f), dp(6f), dp(8f), dp(8f))
-            background = odRounded(0xF4FFFFFF.toInt(), 0, 0f, 14f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         val head = FrameLayout(context)
         head.addView(ImageView(context).apply {
@@ -525,7 +528,7 @@ class Scenario15View(
             orientation = LinearLayout.VERTICAL
             odInsets(this)
             setPadding(dp(8f), dp(6f), dp(8f), dp(8f))
-            background = odRounded(0xF2FFFFFF.toInt(), 0, 0f, 14f, resources.displayMetrics.density)
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
         ov.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
             setMargins(dp(6f), dp(4f), dp(6f), dp(6f))
@@ -706,14 +709,11 @@ private class SkillRowAdapter(
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             includeFontPadding = false
             setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 8f * d
-                setColor(when {
-                    learned -> Color.rgb(62, 152, 86)
-                    engine.skillPt >= sk.cost -> Color.rgb(84, 132, 198)
-                    else -> Color.rgb(166, 170, 178)
-                })
-            }
+            background = odBg(ctx, "common_utx_frm_btnstatus_00_sl.png", when {
+                learned -> Color.rgb(62, 152, 86)
+                engine.skillPt >= sk.cost -> Color.rgb(84, 132, 198)
+                else -> Color.rgb(166, 170, 178)
+            })
             setPadding((6f * d).toInt(), (3f * d).toInt(), (6f * d).toInt(), (3f * d).toInt())
         }
         row.addView(badge, FrameLayout.LayoutParams((58f * d).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
