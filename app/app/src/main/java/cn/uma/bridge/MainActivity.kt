@@ -29,7 +29,7 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Uma Bridge v0.6 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
+ * Uma Bridge v0.17 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
  *  - 登录画面（独立一屏）：官方 KV（assets/ui/home_kv.jpg），点屏进入主页
  *  - 主页：官方 home10001 3D 大厅（自研 UnityFS 资产离线烘焙：Mesh/Transform/Material/Texture2D
@@ -171,10 +171,16 @@ class MainActivity : Activity() {
             val centers = floatArrayOf(114f, 294f, 540f, 786f, 966f)
             var best = -1; var bd = 140f
             for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }
-            Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.12 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.17 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
         }
     }
 }
+
+data class FooterQuad(
+    val widget: String, val sprite: String,
+    val cx: Float, val cy: Float, val w: Float, val h: Float,
+    val rot: Float, val alpha: Float, val uvs: FloatArray
+)
 
 data class UiQuad(
     val atlas: String,
@@ -210,8 +216,10 @@ class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView
 
     val galleries = ArrayList<Gallery>()
     private val galleryTex = HashMap<String, Int>()
-    private var footerTex = 0
-    private var footerTried = false
+    private var footerBadgeTex = 0
+    private var footerFallbackTex = 0
+    private var footerAtlasKey = ""
+    private val footerQuads = ArrayList<FooterQuad>()
     var screen = 0                 // 0 = 登录画面（独立一屏），1 = 主页
 
     private var vw = 1
@@ -451,6 +459,32 @@ void main() {
             )
         }
 
+        // v0.17 官方底栏（footer_draw.json：官方 motion 求值出的精灵四角 UV + 槽位；交互仍为占位）
+        footerQuads.clear()
+        try {
+            val fj = JSONObject(assets.open("ui/footer_draw.json").use { String(it.readBytes(), Charsets.UTF_8) })
+            footerAtlasKey = fj.optJSONObject("atlas")?.optString("key") ?: ""
+            val fa = fj.getJSONArray("quads")
+            for (i in 0 until fa.length()) {
+                val o = fa.getJSONObject(i)
+                val u = o.getJSONArray("uvs")
+                val uv = FloatArray(8)
+                for (k in 0 until 8) uv[k] = u.getDouble(k).toFloat()
+                footerQuads.add(
+                    FooterQuad(
+                        o.getString("widget"), o.getString("sprite"),
+                        o.getDouble("cx").toFloat(), o.getDouble("cy").toFloat(),
+                        o.getDouble("w").toFloat(), o.getDouble("h").toFloat(),
+                        o.optDouble("rot", 0.0).toFloat(), o.optDouble("alpha", 1.0).toFloat(), uv
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            footerQuads.clear()
+        }
+        footerBadgeTex = loadPng("ui/footer_badge.png")
+        footerFallbackTex = if (footerAtlasKey.isEmpty() || atlasTex.containsKey(footerAtlasKey)) 0 else loadPng("ui/footer_atlas.png")
+
         // 官方主页图集（育成按钮）—— 供叠层使用
         galleries.clear()
         try {
@@ -600,17 +634,16 @@ void main() {
             extra = 0f
         }
 
-        // 说明：v0.5 遗留的 display_list quad 叠层（footer/header 等）坐标与 UV 映射不成立，
-        // 画出来就是错位/花屏碎片，v0.8 起先整体停用，只保留已核验的官方「育成」按钮。
-        // v0.12 底栏（官方 flash 零件图集合成：白底条 + 5 槽渐变块/图标）
-        if (astcOk) {
-            if (!footerTried) { footerTried = true; footerTex = loadPng("ui/footer.png") }
-            if (footerTex != 0) {
-                val fw = 1080f * s
-                val fh = 220f * s
-                val fx = if (!landscape) 0f else dx
-                val fy = if (!landscape) h - bot - 190f * s else top + dh * s - 190f * s
-                drawQuad(footerTex, fx, fy, fw, fh, 0f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 0f)
+        // v0.17 底栏：官方精灵 tx_uTex_fl_footer_btn00_0_C 图集 + 官方 motion/slices 求值的 32 个 quad
+        // （编组强化/故事/主页面/竞赛/扭蛋，主页面为选中态；v0.16 手工 PIL footer.png 已移除）
+        val fAtlas = (if (footerAtlasKey.isNotEmpty()) atlasTex[footerAtlasKey] else null) ?: footerFallbackTex
+        if (footerQuads.isNotEmpty() && fAtlas != 0) {
+            val fbaseY = top + (if (!landscape) extra else 0f)
+            for (q in footerQuads) {
+                val tex = if (q.sprite == "utx_ico_badge_01") footerBadgeTex else fAtlas
+                if (tex == 0) continue
+                val srot = (-Math.toRadians(q.rot.toDouble())).toFloat()
+                drawQuadUV(tex, dx + s * q.cx, fbaseY + s * q.cy, q.w * s, q.h * s, q.uvs, 1f, 1f, 1f, q.alpha, srot)
             }
         }
         // 官方「育成」按钮（画在底栏之上）
@@ -744,6 +777,36 @@ void main() {
         putV(cx + (hw) * cs - (-hh) * sn, cy + (hw) * sn + (-hh) * cs, u1, v0, r, g, b, a)
         putV(cx + (hw) * cs - (hh) * sn, cy + (hw) * sn + (hh) * cs, u1, v1, r, g, b, a)
         putV(cx + (-hw) * cs - (hh) * sn, cy + (-hw) * sn + (hh) * cs, u0, v1, r, g, b, a)
+        vbuf.position(0)
+
+        GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, 128, vbuf)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+        GLES20.glUniform1i(uTexLoc, 0)
+        GLES20.glEnableVertexAttribArray(0)
+        GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 32, 0)
+        GLES20.glEnableVertexAttribArray(1)
+        GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, 32, 8)
+        GLES20.glEnableVertexAttribArray(2)
+        GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, 32, 16)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN, 0, 4)
+    }
+
+    /** v0.17：四角独立 UV 的 quad（支持图集内旋转存储的官方精灵；uv=[TLu,TLv,TRu,TRv,BRu,BRv,BLu,BLv]） */
+    private fun drawQuadUV(
+        tex: Int, cx: Float, cy: Float, w: Float, h: Float,
+        uv: FloatArray, r: Float, g: Float, b: Float, a: Float, rotRad: Float
+    ) {
+        if (tex == 0) return
+        val hw = w * 0.5f
+        val hh = h * 0.5f
+        val cs = cos(rotRad.toDouble()).toFloat()
+        val sn = sin(rotRad.toDouble()).toFloat()
+        vbuf.clear()
+        putV(cx + (-hw) * cs - (-hh) * sn, cy + (-hw) * sn + (-hh) * cs, uv[0], uv[1], r, g, b, a)
+        putV(cx + (hw) * cs - (-hh) * sn, cy + (hw) * sn + (-hh) * cs, uv[2], uv[3], r, g, b, a)
+        putV(cx + (hw) * cs - (hh) * sn, cy + (hw) * sn + (hh) * cs, uv[4], uv[5], r, g, b, a)
+        putV(cx + (-hw) * cs - (hh) * sn, cy + (-hw) * sn + (hh) * cs, uv[6], uv[7], r, g, b, a)
         vbuf.position(0)
 
         GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, 128, vbuf)

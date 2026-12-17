@@ -38,3 +38,15 @@
 - race(竞赛) 5 条记录, 12 个部件
 - gacha(扭蛋) 7 条记录, 15 个部件
 合计 25 条容器记录。
+
+
+## v0.17 实现（官方精灵重建底栏）
+- 数据源：uma-offline 已导出的官方 `ui/motion/pf_fl_footer_btn_{home,story,race,gacha,umamusume}00.motion.json` + `ui/slices/pf_fl_footer_btn_*00.json`（77 个官方部件，全部来自 bundle 4CAC5BL4FLNJVJ24XUCMF7G2N4GBMP6J 的 as_umeshparam_fl_footer_btn00 / as_uParam_*，见 footer_parts.json、*_transforms.json、footer_slices/）。
+- 求值器（Python 移植 uma-offline UiMotion/UiEval）：修正 obj_matrix 的 scale 必须用关键帧绝对值（不能除以 base scale，否则 home_on00 被放大成 182×161）。
+- 静态稳态：home 选中 = 根 local 0.25 的 in 求值 + 嵌套 `mc_mc_ico_btn_home00` 取 loop 稳态 T=1.0（旋转 ±0.74°、scale≈0.999）；其余 4 槽未选中 = 根 local 0.25 + 子 motion rest local 0.0333。
+- 以官方截图 refs/home.jpg（1080×2378，底栏底边 y=2354 → design 偏移 434，繁中客户端）对齐校准：
+  · 槽位中心 x=114/294/540/786/966，锚点 oy=1864，底板 180×112、底边=1920。
+  · home 选中：home_off00 原生 229×125 @ (536,1832.5)；home_on00 原生 172×143 @ (536,1816.5)；txt_home_on 原生 100×35 @ (539,1892)。日服图集文字为 強化編成/ストーリー/ホーム/レース/ガチャ（参考截图为繁中 編組強化/故事/主頁面/競賽/轉蛋，精灵结构一致）。
+  · 粉色马蹄铁徽标 utx_ico_badge_01（common 图集 52×56）：槽位+58，home 为 540+126；y=1804。
+  · 未绘制动态活动角标（ico_champaign00 / ico_matomete00 / utx_ico_raceevent_00 等）与不可见的 home_on01 米色椭圆高亮。
+- 输出：`app/src/main/assets/ui/footer_draw.json`（32 quads，含四角 UV：TL,TR,BR,BL，rotated 精灵按“存储为直立顺时针 90°”映射）；`footer_atlas.png`（解码官方图集，ASTC 不可用时回退）；`footer_badge.png`。MainActivity 新增 `drawQuadUV` 逐 quad 绘制，移除 footer.png。

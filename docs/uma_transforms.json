@@ -1,0 +1,46 @@
+[
+ {
+  "name": "mc_btn_umamusume00",
+  "off": 456,
+  "pad": 14,
+  "start": 0.067,
+  "end": 0.467,
+  "x": 180.0,
+  "y": 142.5,
+  "z": -1.75,
+  "rot": -15.0
+ },
+ {
+  "name": "mc_ico_txt_btn_umamusume00",
+  "off": 2364,
+  "pad": 14,
+  "start": 0.0,
+  "end": 0.5,
+  "x": 132.0,
+  "y": 131.6,
+  "z": -0.7,
+  "rot": 1.4
+ },
+ {
+  "name": "mc_txt_btn_umamusume00",
+  "off": 6532,
+  "pad": 14,
+  "start": 0.0,
+  "end": 0.3,
+  "x": 132.0,
+  "y": 36.0,
+  "z": 0.2,
+  "rot": -28.55
+ },
+ {
+  "name": "mc_ico_btn_umamusume00",
+  "off": 7196,
+  "pad": 14,
+  "start": 0.0,
+  "end": 0.3,
+  "x": 113.0,
+  "y": 131.0,
+  "z": -4.55,
+  "rot": 24.4
+ }
+]
