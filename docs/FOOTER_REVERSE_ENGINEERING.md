@@ -55,3 +55,7 @@
 - 现象：v0.17 真机截图中底栏 5 槽全部是不透明黑色剪影（alpha 轮廓正确、RGB 全黑），PNG 徽标与 4x4 ASTC 的育成按钮正常。
 - 原因：底栏图集 tx_uTex_fl_footer_btn00_0_C 为 6x6 ASTC（1024²，467,856B = 171×171×16），其上传/采样在真机 GLES 环境异常，采样返回 (0,0,0,1)。
 - 修复：MainActivity 底栏统一使用 `assets/ui/footer_atlas.png`（由官方 ASTC 无损解码的 1024² RGBA PNG，UV/几何/footer_draw.json 完全不变）；ASTC 仅作 PNG 缺失时的回退。
+
+## v0.19 修复（PNG 纹理 V 方向）
+- v0.17 真机截图中 PNG 徽标上下颠倒：证明 loadPng（GLUtils.texImage2D）上传的 Bitmap 顶行对应 GL 纹理 v=0（不翻转）。此前 footer.png/其它 PNG 的 v=1 在顶部约定与之相反。
+- 重新导出 footer_draw.json：所有 UV 由 GL v 向上换算为 app PNG 采样 v_app = 1 - v（含 rotated 精灵四角）；底栏仅用 footer_atlas.png，不再回退 ASTC。
