@@ -23,3 +23,6 @@
 ## 待办
 - 解析 *_motion.bin 嵌套实例表 -> 各按钮静态 x/y/rot/scale
 - 按部件表+矩阵渲染底栏，替换 footer.png，出 v0.17
+
+## 进展
+- home_motion.bin 名字记录共 155 条（含标签 loop/select_in/select_in_end/select_out/next_in 与符号路径 mc_btn_home00、mc_ico_txt_btn_home00/mc_ico_btn_home00、.../mc_txt_btn_home00 等），偏移已可枚举。
