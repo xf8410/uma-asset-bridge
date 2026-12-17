@@ -56,3 +56,17 @@
 - 启动动画播放期间 `glView` 设为 GONE（不创建 GL Surface），播完/跳过后先隐藏 `movieView` 再显示 `glView`
 - `Surface` 由字段 `movieSurface` 强引用，所有释放操作 post 到主线程，不在 MediaPlayer 回调内同步 release
 - BGM 改 `prepareAsync()`，所有回调加 Throwable 保护；加入 `boot_guard` 崩溃守卫
+
+
+## v0.23 ColorOS 16 闪退修复：纯自研 GL 帧序列播放
+
+- v0.22 排查版（无 TextureView/MediaPlayer）可在 OPPO Reno14 Pro / ColorOS 16.0.10（Android 16，天玑 8450）正常打开进大厅，
+  确认闪退来自 Android 媒体播放链路（MediaPlayer + TextureView）。
+- v0.23 改为完全不使用 Android 媒体框架：
+  - 视频：`title_movie_02.usm` 解出的 H.264（720×1600@24fps，801 帧）离线转成 540×1200 JPEG 序列
+    `assets/ui/title_frames/f000.jpg..f800.jpg`（q:v 8，约 30MB，24fps 逐帧对应官方画面，不改变时长/帧序）；
+    运行期由现有 GLES 3.0 渲染器逐帧 `BitmapFactory` 解码 → `GLUtils.texImage2D/texSubImage2D` 上传 → 2D quad center-crop 绘制，
+    使用 `System.nanoTime` 计时 24fps、总时长 33.375s；不创建 TextureView / MediaPlayer / SurfaceTexture。
+  - 音频：`snd_bgm_title_02` 用流密钥解出 WAV 后转 48kHz/16bit/stereo 裸 PCM `assets/ui/title_bgm.pcm`（20.7MB，107.99s 循环），
+    用 `AudioTrack`（MODE_STREAM）在独立线程流式写入，不经过 MediaPlayer。
+- 启动动画播完 / 点屏跳过 → 静态标题 KV；点 TAP TO START → 3D 大厅并停止 BGM；切后台/锁屏时暂停音频与动画时钟。

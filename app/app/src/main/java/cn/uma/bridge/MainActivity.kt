@@ -3,6 +3,10 @@ package cn.uma.bridge
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
 import android.opengl.GLES20
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
@@ -20,6 +24,7 @@ import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.Locale
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
@@ -29,10 +34,11 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Uma Bridge v0.22（排查版）— 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
+ * Uma Bridge v0.23 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
+ *  - 启动画面：官方 title_movie_02.usm 解码后的 801 帧 JPEG（540×1200@24fps，33.37s）直接在 GL 纹理管线里逐帧播放，
+ *    全程不使用 TextureView / MediaPlayer / SurfaceTexture；标题 BGM 为官方 title_bgm PCM 经 AudioTrack 循环播放
  *  - 登录/标题画面（独立一屏）：官方 KV（assets/ui/title_kv.jpg，1080×2260，按真实宽高比 cover 适配）+ TAP TO START，点屏进入主页
- *  - 本版暂时关闭 title_movie / 标题 BGM（不创建 TextureView / MediaPlayer），用于确认闪退是否由媒体播放链路引起
  *  - 主页：官方 home10001 3D 大厅（自研 UnityFS 资产离线烘焙：Mesh/Transform/Material/Texture2D
  *          → 自研 GLES3 管线渲染）+ 官方 UGUI 叠层（display_list quads，官方 ASTC 图集）
  *          + 官方「育成」按钮（官方 RectTransform 坐标）
@@ -41,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: UiRenderer
     private lateinit var hint: TextView
+    private var bgm: BgmPlayer? = null
+    private var bgmStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +83,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             letterSpacing = 0.25f
             setShadowLayer(6f, 0f, 2f, 0xCC000000.toInt())
+            visibility = android.view.View.GONE // 启动动画播放期间隐藏
         }
 
         val root = FrameLayout(this)
@@ -93,16 +102,51 @@ class MainActivity : Activity() {
         }
 
         setContentView(root)
+        bgm = BgmPlayer()
+    }
+
+    /** 启动动画自然播放完毕（GL 线程回调） */
+    fun onTitleMovieFinished() {
+        runOnUiThread {
+            try { hint.visibility = android.view.View.VISIBLE } catch (_: Throwable) {}
+        }
+    }
+
+    private fun stopTitleBgm() {
+        bgmStarted = false
+        try { bgm?.stop() } catch (_: Throwable) {}
     }
 
     override fun onResume() {
         super.onResume()
+        renderer.requestMovieClockReset()
         glView.onResume()
+        if (renderer.screen == 0) {
+            val b = bgm
+            if (b != null) {
+                if (!bgmStarted) {
+                    b.start()
+                    bgmStarted = true
+                } else {
+                    b.setPaused(false)
+                }
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
+        if (bgmStarted) {
+            try { bgm?.setPaused(true) } catch (_: Throwable) {}
+        }
         glView.onPause()
+    }
+
+    override fun onDestroy() {
+        bgmStarted = false
+        try { bgm?.stop() } catch (_: Throwable) {}
+        bgm = null
+        super.onDestroy()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -125,9 +169,17 @@ class MainActivity : Activity() {
         val h = glView.height.toFloat()
         if (w <= 1f || h <= 1f) return
 
+        // 启动动画播放中：点一下跳过 → 显示静态标题页
+        if (renderer.moviePlaying) {
+            renderer.skipTitleMovie()
+            try { hint.visibility = android.view.View.VISIBLE } catch (_: Throwable) {}
+            return
+        }
+
         // 登录画面（独立一屏）→ 点一下进入主页
         if (renderer.screen == 0) {
             renderer.screen = 1
+            stopTitleBgm()
             runOnUiThread { hint.visibility = android.view.View.GONE }
             return
         }
@@ -175,6 +227,100 @@ class MainActivity : Activity() {
             Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.17 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
         }
     }
+    /** 标题 BGM：官方 snd_bgm_title_02 解码后的 48kHz/16bit/stereo PCM，AudioTrack 流式读取循环播放（不依赖 MediaPlayer） */
+    private inner class BgmPlayer {
+        private var thread: Thread? = null
+        @Volatile private var running = false
+        @Volatile private var paused = false
+        @Volatile private var track: AudioTrack? = null
+
+        fun start() {
+            if (running) return
+            running = true
+            paused = false
+            val t = Thread({
+                var at: AudioTrack? = null
+                try {
+                    val rate = 48000
+                    val chMask = AudioFormat.CHANNEL_OUT_STEREO
+                    val enc = AudioFormat.ENCODING_PCM_16BIT
+                    val minBuf = AudioTrack.getMinBufferSize(rate, chMask, enc)
+                    val bufSize = if (minBuf > 0) max(minBuf, 16384) else 16384
+                    val attrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                    val fmt = AudioFormat.Builder()
+                        .setSampleRate(rate)
+                        .setEncoding(enc)
+                        .setChannelMask(chMask)
+                        .build()
+                    at = AudioTrack(attrs, fmt, bufSize, AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE)
+                    track = at
+                    try { at.play() } catch (_: Throwable) {}
+                    val buf = ByteArray(8192)
+                    while (running) {
+                        while (running && paused) {
+                            try { Thread.sleep(20) } catch (_: InterruptedException) {}
+                        }
+                        if (!running) break
+                        val input = try { assets.open("ui/title_bgm.pcm") } catch (_: Throwable) { null } ?: break
+                        try {
+                            input.use { ins ->
+                                while (running) {
+                                    while (running && paused) {
+                                        try { Thread.sleep(20) } catch (_: InterruptedException) {}
+                                    }
+                                    if (!running) break
+                                    val n = ins.read(buf)
+                                    if (n <= 0) break
+                                    var off = 0
+                                    while (off < n && running) {
+                                        while (running && paused) {
+                                            try { Thread.sleep(20) } catch (_: InterruptedException) {}
+                                        }
+                                        if (!running) break
+                                        val w = try { at.write(buf, off, n - off) } catch (_: Throwable) { -1 }
+                                        if (w <= 0) {
+                                            if (!running) break
+                                            break
+                                        }
+                                        off += w
+                                    }
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    try { at?.stop() } catch (_: Throwable) {}
+                    try { at?.release() } catch (_: Throwable) {}
+                    if (track === at) track = null
+                }
+            }, "title-bgm")
+            t.isDaemon = true
+            thread = t
+            t.start()
+        }
+
+        fun setPaused(p: Boolean) {
+            if (paused == p) return
+            paused = p
+            try {
+                if (p) track?.pause() else track?.play()
+            } catch (_: Throwable) {}
+        }
+
+        fun stop() {
+            running = false
+            paused = false
+            val at = track
+            try { at?.stop() } catch (_: Throwable) {}
+            try { at?.flush() } catch (_: Throwable) {}
+            try { thread?.interrupt() } catch (_: Throwable) {}
+            thread = null
+        }
+    }
 }
 
 data class FooterQuad(
@@ -211,6 +357,15 @@ class UiRenderer(private val host: MainActivity, private val view: GLSurfaceView
     private var bgTex = 0          // 登录/标题：官方 KV（title_kv.jpg，1080×2260）
     private var kvW = 1080f
     private var kvH = 2260f
+
+    // v0.23 启动动画：官方 title_movie_02 的 801 帧 JPEG 序列直接在 GL 里逐帧播放（无 TextureView/MediaPlayer）
+    @Volatile var moviePlaying = true
+    @Volatile private var movieClockReset = false
+    private var movieTex = 0
+    private var movieTexAllocated = false
+    private var movieFrameIdx = -1
+    private var movieElapsedMs = 0L
+    private var movieLastNs = 0L
     private var dw = 1080f
     private var dh = 1920f
     private val atlasTex = HashMap<String, Int>()
@@ -320,6 +475,9 @@ void main() {
             ver.startsWith("OpenGL ES 3.2")
         atlasTex.clear()
         galleryTex.clear()
+        movieTex = 0
+        movieTexAllocated = false
+        movieFrameIdx = -1
         initProgram()
         initSceneProgram()
         loadContent()
@@ -596,21 +754,116 @@ void main() {
         }
     }
 
+    fun requestMovieClockReset() {
+        movieClockReset = true
+    }
+
+    fun skipTitleMovie() {
+        moviePlaying = false
+        screen = 0
+    }
+
+    private fun finishTitleMovie() {
+        if (!moviePlaying) return
+        moviePlaying = false
+        screen = 0
+        host.onTitleMovieFinished()
+    }
+
+    private fun loadMovieFrame(idx: Int): Boolean {
+        val bmp = try {
+            val path = String.format(Locale.US, "ui/title_frames/f%03d.jpg", idx)
+            assets.open(path).use { BitmapFactory.decodeStream(it) }
+        } catch (_: Throwable) { null } ?: return false
+        try {
+            if (movieTex == 0) {
+                val t = IntArray(1)
+                GLES20.glGenTextures(1, t, 0)
+                movieTex = t[0]
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, movieTex)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+                movieTexAllocated = true
+            } else {
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, movieTex)
+                GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
+            }
+            return true
+        } catch (_: Throwable) {
+            return false
+        } finally {
+            try { bmp.recycle() } catch (_: Throwable) {}
+        }
+    }
+
+    private fun drawTitleMovie() {
+        val now = System.nanoTime()
+        if (movieClockReset) {
+            movieClockReset = false
+            movieLastNs = now
+        }
+        if (movieLastNs == 0L) movieLastNs = now
+        val dt = (now - movieLastNs) / 1_000_000L
+        if (dt > 0) {
+            movieElapsedMs += dt
+            movieLastNs = now
+        }
+        if (movieElapsedMs >= 33375L) {
+            finishTitleMovie()
+            drawTitleKv()
+            return
+        }
+        val idx = ((movieElapsedMs * 24L) / 1000L).toInt().coerceIn(0, 800)
+        if (idx != movieFrameIdx) {
+            if (!loadMovieFrame(idx)) {
+                finishTitleMovie()
+                drawTitleKv()
+                return
+            }
+            movieFrameIdx = idx
+        }
+        if (movieTex == 0) {
+            finishTitleMovie()
+            drawTitleKv()
+            return
+        }
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(program)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+        setProjection(vw.toFloat(), vh.toFloat())
+        val w = vw.toFloat(); val h = vh.toFloat()
+        val fw = 540f; val fh = 1200f
+        val s = max(w / fw, h / fh)
+        drawQuad(movieTex, (w - fw * s) * 0.5f, (h - fh * s) * 0.5f, fw * s, fh * s, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+    }
+
+    private fun drawTitleKv() {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(program)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
+        setProjection(vw.toFloat(), vh.toFloat())
+        val w = vw.toFloat(); val h = vh.toFloat()
+        val bgS = max(w / kvW, h / kvH)
+        drawQuad(bgTex, (w - kvW * bgS) * 0.5f, (h - kvH * bgS) * 0.5f, kvW * bgS, kvH * bgS, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+    }
+
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glDepthMask(true)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
 
+        if (moviePlaying) {
+            drawTitleMovie()
+            return
+        }
+
         if (screen == 0) {
-            // ===== 登录画面（独立一屏）：官方 KV =====
-            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-            GLES20.glDisable(GLES20.GL_BLEND)
-            GLES20.glUseProgram(program)
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
-            setProjection(vw.toFloat(), vh.toFloat())
-            val w = vw.toFloat(); val h = vh.toFloat()
-            val bgS = max(w / kvW, h / kvH)
-            drawQuad(bgTex, (w - kvW * bgS) * 0.5f, (h - kvH * bgS) * 0.5f, kvW * bgS, kvH * bgS, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f)
+            drawTitleKv()
             return
         }
 

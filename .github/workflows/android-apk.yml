@@ -58,18 +58,24 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.22.apk
-          ls -lh uma-bridge-v0.22.apk
-          sha256sum uma-bridge-v0.22.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.23.apk
+          ls -lh uma-bridge-v0.23.apk
+          sha256sum uma-bridge-v0.23.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.22
-          name: "Uma Bridge v0.22（Android debug APK）"
+          tag_name: app-v0.23
+          name: "Uma Bridge v0.23（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.22 闪退排查版：
+            - v0.23 启动画面改为纯自研 GL 管线播放（修复 ColorOS 16 / Android 16 上 MediaPlayer+TextureView 闪退）：
+              · 启动动画：官方 title_movie_02.usm 解密后的 H.264 离线转成 801 帧 540×1200 JPEG（24fps，33.37s）打包为 assets/ui/title_frames/f000..f800.jpg
+              · 直接由现有 GLES 3.0 渲染器逐帧上传纹理并全屏 center-crop 播放（基于手机单调时钟控制 24fps / 33.375s），全程不创建 TextureView / MediaPlayer / SurfaceTexture
+              · 标题 BGM：官方 snd_bgm_title_02 解码为 48kHz/16bit/stereo PCM（assets/ui/title_bgm.pcm，107.99s 循环），用 AudioTrack 流式播放，不经过 MediaPlayer
+              · 启动动画播完或点屏跳过后显示静态标题 KV + TAP TO START，点按进入 3D 大厅；播放中切后台/锁屏时钟暂停，回来后继续
+              · 已移除 title_movie.mp4 / title_bgm.ogg（APK 不再使用 Android 媒体框架）
+            - 已含 v0.22 排查结论（静态标题页可正常打开进大厅）：
               · 暂时关闭启动动画与标题 BGM（不创建 TextureView / MediaPlayer，不打开 title_movie / title_bgm）
               · 只保留修正后的静态标题页（title_kv.jpg 1080×2260 真实宽高比 cover）+ TAP TO START → 3D 主页
               · 若此版能正常打开，说明闪退来自 MediaPlayer/TextureView 媒体播放链路；下一版改用单 GL 上下文（OES SurfaceTexture）播放
@@ -98,4 +104,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.22.apk
+          files: uma-bridge-v0.23.apk
