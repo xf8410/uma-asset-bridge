@@ -119,3 +119,13 @@
   - 训练按钮改用官方 `singlemode_base_training_0x` 圆底 + 官方 on/off 图标 + 官方胶囊标签
   - 训练执行按钮内改用官方 `single_utx_txt_training_00.png` 文字图 + `実施する`
   - 底栏四个指令按钮改用官方文字图 `single_utx_txt_rest/play/raceentry/skillget_00.png`
+
+
+## v0.36（按实机训练画面版式重排）
+
+- 顶部改为全宽蓝色标题条（「トレーニング」），下方 左·官方回合日历 `chr_training_turn_bg_<id>` + 右·阶段/目标行（官方白底 + 粉色「目標」标签）+ 体力条/干劲行（体力青绿标签、官方 `utx_ico_motivation_l_0x` 干劲徽章）
+- 左侧增加官方粉色「演目稽古 LvN」缎带（`single_utx_frm_class_08_sl`）、演目白底面板改为官方粉色全宽表头（`common_utx_frm_colorplate_00_sl` 染 #E873A8）+ 官方椭圆行底板 `single_utx_frm_class_03_sl/07_sl` + 官方属性圆图标
+- 属性栏改为：+gain 粉色气泡（官方 `single_utx_frm_class_08_sl`）→ 青绿表头条（`common_utx_frm_btnstatus_00_sl` 染 #2AA7A0 + 官方白色 `utx_ico_trainingcut_status_0x` 图标）→ 白色数值格；最右独立「スキルPt」列
+- 训练按钮上方增加官方语音气泡 `single_utx_frm_turncount_balloon_00_sl` 染蓝显示「失敗率 N%」
+- 训练按钮改大（46dp 圆底 + 34dp 官方 on/off 图标 + 官方胶囊标签）
+- 底栏改为官方白色胶囊 `common_utx_btn_skill_base_00_sl`（休息为绿色）+ 官方文字图 play/raceentry/skillget + 官方白色方钮ログ，同实机底部白钮排版
