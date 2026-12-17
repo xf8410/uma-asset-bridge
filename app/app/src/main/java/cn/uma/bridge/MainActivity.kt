@@ -14,6 +14,8 @@ import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.Surface
@@ -37,7 +39,7 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * Uma Bridge v0.20 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
+ * Uma Bridge v0.21 — 原生 Android（Kotlin + GLES 3.0，自研渲染，无 Unity / 无 WebView）。
  *
  *  - 启动画面：官方 title_movie_02.usm（流密钥解密 → H.264 720×1600 24fps 33.37s，无音轨）
  *    + 官方标题 BGM snd_bgm_title_02（循环）；点屏可跳过
@@ -50,12 +52,17 @@ class MainActivity : Activity() {
     private lateinit var glView: GLSurfaceView
     private lateinit var renderer: UiRenderer
     private lateinit var hint: TextView
+    private lateinit var root: FrameLayout
     private lateinit var movieView: TextureView
+    private var movieSurface: Surface? = null
     private var moviePlayer: MediaPlayer? = null
     private var bgmPlayer: MediaPlayer? = null
     private var movieDone = false
+    private var movieDisabled = false
     private var videoPaused = false
     private var bgmPaused = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bootPrefs by lazy { getSharedPreferences("boot_guard", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +77,17 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // v0.21 启动动画崩溃保护：同一版本内若上次在播放动画阶段异常死亡，本次直接显示静态标题页
+        val prevState = bootPrefs.getInt(GUARD_KEY, 0)
+        movieDisabled = prevState == 2
+        if (prevState == 1) {
+            bootPrefs.edit().putInt(GUARD_KEY, 2).apply()
+            movieDisabled = true
+            Toast.makeText(this, "上次启动画面播放异常，已跳过启动动画", Toast.LENGTH_LONG).show()
+        } else if (!movieDisabled) {
+            bootPrefs.edit().putInt(GUARD_KEY, 1).apply()
+        }
+
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(3)
         glView.setEGLConfigChooser(8, 8, 8, 8, 24, 8)
@@ -82,6 +100,8 @@ class MainActivity : Activity() {
                 true
             } else true
         }
+        // v0.21：启动动画播放期间不创建 GLSurfaceView 的 Surface（避免 TextureView + GLSurfaceView 两个 native Surface 同时存活）
+        glView.visibility = View.GONE
 
         hint = TextView(this).apply {
             text = "TAP TO START"
@@ -93,16 +113,18 @@ class MainActivity : Activity() {
             visibility = View.GONE // 启动动画播放期间隐藏，播完/跳过后显示在标题 KV 上
         }
 
-        // v0.20：启动画面 = 官方 title_movie_02.usm（CRID/USM 流密钥解密 → H.264 720×1600 24fps 33.37s）
-        // 由 TextureView + MediaPlayer 播放，播放结束或点屏后淡出到静态标题 KV（TAP TO START）
+        // v0.21：启动画面 = 官方 title_movie_02.usm（流密钥解密 → H.264 720×1600 24fps 33.37s）
+        // 由 TextureView + MediaPlayer 播放；播放结束 / 点屏跳过 / 失败 → 隐藏 TextureView 并显示 GL 静态标题 KV
         movieView = TextureView(this).apply {
             setBackgroundColor(Color.BLACK)
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                    if (!movieDone) startMovie(st)
+                    if (!movieDone && !movieDisabled) {
+                        try { startMovie(st) } catch (t: Throwable) { finishMovie() }
+                    }
                 }
                 override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                    updateMovieTransform()
+                    try { updateMovieTransform() } catch (_: Throwable) {}
                 }
                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                     releaseMoviePlayer()
@@ -118,7 +140,7 @@ class MainActivity : Activity() {
             }
         }
 
-        val root = FrameLayout(this)
+        root = FrameLayout(this)
         root.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(hint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = (resources.displayMetrics.density * 96).toInt()
@@ -135,32 +157,52 @@ class MainActivity : Activity() {
         }
 
         setContentView(root)
+        if (movieDisabled) {
+            movieDone = true
+            showTitleScreen()
+        }
     }
 
     private fun assetFd(path: String): AssetFileDescriptor = assets.openFd(path)
 
     /** 启动动画：官方标题 PV（无音轨），按 9:20 等比铺满屏幕（center-crop） */
     private fun startMovie(st: SurfaceTexture) {
-        if (movieDone || moviePlayer != null) return
+        if (movieDone || movieDisabled || moviePlayer != null) return
+        var mp: MediaPlayer? = null
+        var surf: Surface? = null
         try {
-            val mp = MediaPlayer()
+            val p = MediaPlayer()
+            mp = p
             assetFd("ui/title_movie.mp4").use { afd ->
-                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                p.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
-            mp.setSurface(Surface(st))
-            mp.isLooping = false
-            mp.setVolume(0f, 0f) // 音轨为空；标题 BGM 由 bgmPlayer 单独循环播放
-            mp.setOnVideoSizeChangedListener { _, _, _ -> movieView.post { updateMovieTransform() } }
-            mp.setOnCompletionListener { finishMovie() }
-            mp.setOnErrorListener { _, _, _ -> finishMovie(); true }
-            mp.setOnPreparedListener { p ->
-                updateMovieTransform()
-                try { p.start() } catch (e: Exception) { finishMovie() }
+            // 必须持有 Surface 引用直到 MediaPlayer 释放
+            surf = Surface(st)
+            movieSurface = surf
+            p.setSurface(surf)
+            p.isLooping = false
+            p.setOnVideoSizeChangedListener { _, _, _ ->
+                mainHandler.post { try { updateMovieTransform() } catch (_: Throwable) {} }
             }
-            moviePlayer = mp
-            mp.prepareAsync()
-        } catch (e: Exception) {
+            p.setOnCompletionListener { finishMovie() }
+            p.setOnErrorListener { _, _, _ -> finishMovie(); true }
+            p.setOnPreparedListener { player ->
+                try {
+                    updateMovieTransform()
+                    player.start()
+                } catch (t: Throwable) {
+                    finishMovie()
+                }
+            }
+            moviePlayer = p
+            p.prepareAsync()
+        } catch (t: Throwable) {
+            moviePlayer = null
+            try { mp?.release() } catch (_: Throwable) {}
+            try { surf?.release() } catch (_: Throwable) {}
+            movieSurface = null
             finishMovie()
+            return
         }
         startBgm()
     }
@@ -168,34 +210,55 @@ class MainActivity : Activity() {
     /** 官方标题 BGM：snd_bgm_title_02.acb/awb（HCA 用同一流密钥解出 → OGG Vorbis，循环播放） */
     private fun startBgm() {
         if (bgmPlayer != null) return
+        var mp: MediaPlayer? = null
         try {
-            val mp = MediaPlayer()
+            val p = MediaPlayer()
+            mp = p
             assetFd("ui/title_bgm.ogg").use { afd ->
-                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                p.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
-            mp.isLooping = true
-            mp.prepare()
-            mp.start()
-            bgmPlayer = mp
-        } catch (e: Exception) {
+            p.isLooping = true
+            p.setOnPreparedListener { player ->
+                try { player.start() } catch (_: Throwable) {}
+            }
+            p.setOnErrorListener { _, _, _ ->
+                mainHandler.post { stopBgm() }
+                true
+            }
+            bgmPlayer = p
+            p.prepareAsync()
+        } catch (t: Throwable) {
+            try { mp?.release() } catch (_: Throwable) {}
             bgmPlayer = null
         }
     }
 
     private fun stopBgm() {
-        try { bgmPlayer?.stop() } catch (_: Exception) {}
-        try { bgmPlayer?.release() } catch (_: Exception) {}
+        val mp = bgmPlayer
         bgmPlayer = null
+        if (mp != null) {
+            try { mp.setOnPreparedListener(null) } catch (_: Throwable) {}
+            try { mp.setOnErrorListener(null) } catch (_: Throwable) {}
+            try { mp.stop() } catch (_: Throwable) {}
+            try { mp.release() } catch (_: Throwable) {}
+        }
         bgmPaused = false
     }
 
     private fun releaseMoviePlayer() {
         val mp = moviePlayer
         moviePlayer = null
-        try { mp?.setOnCompletionListener(null) } catch (_: Exception) {}
-        try { mp?.setOnErrorListener(null) } catch (_: Exception) {}
-        try { mp?.stop() } catch (_: Exception) {}
-        try { mp?.release() } catch (_: Exception) {}
+        val surf = movieSurface
+        movieSurface = null
+        if (mp != null) {
+            try { mp.setOnCompletionListener(null) } catch (_: Throwable) {}
+            try { mp.setOnErrorListener(null) } catch (_: Throwable) {}
+            try { mp.setOnPreparedListener(null) } catch (_: Throwable) {}
+            try { mp.setOnVideoSizeChangedListener(null) } catch (_: Throwable) {}
+            try { mp.stop() } catch (_: Throwable) {}
+            try { mp.release() } catch (_: Throwable) {}
+        }
+        try { surf?.release() } catch (_: Throwable) {}
         videoPaused = false
     }
 
@@ -204,9 +267,16 @@ class MainActivity : Activity() {
         val vw = movieView.width
         val vh = movieView.height
         if (vw <= 0 || vh <= 0) return
+        var mw = 720
+        var mh = 1600
         val mp = moviePlayer
-        val mw = if (mp != null && runCatching { mp.videoWidth }.getOrDefault(0) > 0) mp.videoWidth else 720
-        val mh = if (mp != null && runCatching { mp.videoHeight }.getOrDefault(0) > 0) mp.videoHeight else 1600
+        if (mp != null) {
+            try {
+                val w0 = mp.videoWidth
+                val h0 = mp.videoHeight
+                if (w0 > 0 && h0 > 0) { mw = w0; mh = h0 }
+            } catch (_: Throwable) {}
+        }
         val sx = vw.toFloat() / mw
         val sy = vh.toFloat() / mh
         val s = max(sx, sy)
@@ -218,19 +288,24 @@ class MainActivity : Activity() {
         movieView.setTransform(mat)
     }
 
-    /** 启动动画结束（自然播完 / 点屏跳过 / 解码失败）：淡出视频层 → 静态标题 KV + TAP TO START */
+    /** 显示静态标题页：隐藏视频层，再显示 GLSurfaceView（此时启动动画已释放，两个 Surface 不会同时存活） */
+    private fun showTitleScreen() {
+        try {
+            movieView.visibility = View.GONE
+            glView.visibility = View.VISIBLE
+            hint.visibility = View.VISIBLE
+        } catch (_: Throwable) {}
+    }
+
+    /** 启动动画结束（自然播完 / 点屏跳过 / 解码失败）：释放播放器并切到静态标题 KV + TAP TO START */
     private fun finishMovie() {
         if (movieDone) return
         movieDone = true
-        releaseMoviePlayer()
-        runOnUiThread {
-            hint.visibility = View.VISIBLE
-            if (movieView.visibility == View.VISIBLE) {
-                movieView.animate().alpha(0f).setDuration(350).withEndAction {
-                    movieView.visibility = View.GONE
-                    movieView.alpha = 1f
-                }.start()
-            }
+        try { bootPrefs.edit().putInt(GUARD_KEY, 0).apply() } catch (_: Throwable) {}
+        // 不在 MediaPlayer 自身回调里同步 stop/release，统一抛回主线程下一拍处理
+        mainHandler.post {
+            releaseMoviePlayer()
+            showTitleScreen()
         }
     }
 
@@ -241,35 +316,47 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        glView.onResume()
+        try { glView.onResume() } catch (_: Throwable) {}
+        if (!movieDone && !movieDisabled) {
+            try { bootPrefs.edit().putInt(GUARD_KEY, 1).apply() } catch (_: Throwable) {}
+        }
         if (videoPaused) {
-            try { moviePlayer?.start() } catch (_: Exception) {}
+            try { moviePlayer?.start() } catch (_: Throwable) {}
             videoPaused = false
         }
         if (bgmPaused) {
-            try { bgmPlayer?.start() } catch (_: Exception) {}
+            try { bgmPlayer?.start() } catch (_: Throwable) {}
             bgmPaused = false
         }
     }
 
     override fun onPause() {
         super.onPause()
-        glView.onPause()
+        try { glView.onPause() } catch (_: Throwable) {}
         try {
             if (moviePlayer?.isPlaying == true) {
                 moviePlayer?.pause()
                 videoPaused = true
             }
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         try {
             if (bgmPlayer?.isPlaying == true) {
                 bgmPlayer?.pause()
                 bgmPaused = true
             }
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 正常切后台/锁屏不是崩溃：清除守卫标记，避免下次误跳过启动动画
+        if (!movieDone) {
+            try { bootPrefs.edit().putInt(GUARD_KEY, 0).apply() } catch (_: Throwable) {}
+        }
     }
 
     override fun onDestroy() {
+        try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Throwable) {}
         releaseMoviePlayer()
         stopBgm()
         super.onDestroy()
@@ -298,6 +385,7 @@ class MainActivity : Activity() {
         // 登录画面（独立一屏）→ 点一下进入主页
         if (renderer.screen == 0) {
             renderer.screen = 1
+            try { bootPrefs.edit().putInt(GUARD_KEY, 0).apply() } catch (_: Throwable) {}
             stopBgm()
             runOnUiThread { hint.visibility = View.GONE }
             return
@@ -345,6 +433,10 @@ class MainActivity : Activity() {
             for (i in centers.indices) { val d = kotlin.math.abs(sx - centers[i]); if (d < bd) { bd = d; best = i } }
             Toast.makeText(this, if (best >= 0) "底栏：" + names[best] + "（v0.17 占位，下一步接页面）" else "底栏", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    companion object {
+        private const val GUARD_KEY = "movie_guard_v21"
     }
 }
 

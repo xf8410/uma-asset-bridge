@@ -40,3 +40,19 @@
   播放结束 / 点屏跳过 / 解码失败 → 350ms 淡出视频层，显示 `title_kv.jpg` + `TAP TO START`
 - `title_bgm.ogg`：独立 `MediaPlayer` 循环播放，点 `TAP TO START` 进主页时停止；onPause 暂停、onResume 续播
 - 标题页点按沿用既有逻辑：`renderer.screen = 1` 进入 3D 大厅主页
+
+
+## 官方实现方式（已确认 / 推断）
+
+- 已确认：官方客户端是 Unity + CRIWARE（Sofdec2）体系，`PreinResource` 里预装的启动动画就是一条 `title_movie_02.usm`；
+  视频流为 H.264 720×1600 24fps、无音轨；音频是独立的 HCA 流 `snd_bgm_title_02.acb/awb`，需要流密钥。
+- 已确认：USM 的加密是流密钥（stream key），同一把 `0x0000450D608C479F` 也能解 `snd_bgm_title_02` 的 HCA。
+- 推断（尚未从官方标题 prefab 验证）：官方由 CRIWARE MoviePlayer 在 Unity 的同一个图形上下文里播放 USM，
+  标题 UI（KV + TAP TO START）在 asset bundle 的标题 prefab 里；因为都走 Unity 渲染，官方不会出现 Android
+  `TextureView` 与 `GLSurfaceView` 两个 native Surface 叠加的问题。
+
+## v0.21 崩溃修复
+
+- 启动动画播放期间 `glView` 设为 GONE（不创建 GL Surface），播完/跳过后先隐藏 `movieView` 再显示 `glView`
+- `Surface` 由字段 `movieSurface` 强引用，所有释放操作 post 到主线程，不在 MediaPlayer 回调内同步 release
+- BGM 改 `prepareAsync()`，所有回调加 Throwable 保护；加入 `boot_guard` 崩溃守卫

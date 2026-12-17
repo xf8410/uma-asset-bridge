@@ -58,18 +58,23 @@ jobs:
       - name: prepare release apk
         if: success()
         run: |
-          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.20.apk
-          ls -lh uma-bridge-v0.20.apk
-          sha256sum uma-bridge-v0.20.apk
+          cp app/app/build/outputs/apk/debug/app-debug.apk uma-bridge-v0.21.apk
+          ls -lh uma-bridge-v0.21.apk
+          sha256sum uma-bridge-v0.21.apk
 
       - uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: app-v0.20
-          name: "Uma Bridge v0.20（Android debug APK）"
+          tag_name: app-v0.21
+          name: "Uma Bridge v0.21（Android debug APK）"
           body: |
             - 原生 Android（Kotlin + GLES 3.0，自研渲染；无 Unity 引擎 / 无 WebView / 非网页版）
-            - v0.20 启动/标题画面改造（还原官方启动流程）：
+            - v0.21 修复打开闪退：
+              · 启动动画播放期间不再同时创建 GLSurfaceView 的 native Surface（glView 初始 GONE），播完/跳过后先隐藏 TextureView 再显示 glView，避免 TextureView + GLSurfaceView 两个 native Surface 同时存活
+              · MediaPlayer 的 Surface 改为字段强引用（movieSurface），播完/跳过/错误统一 post 到主线程释放，不在 MediaPlayer 自身回调里同步 release
+              · BGM MediaPlayer 改为 prepareAsync；所有 SurfaceTexture / MediaPlayer 回调加 Throwable 保护，失败自动回退静态标题页
+              · 增加启动动画崩溃守卫（boot_guard）：同一版本内若上次在动画阶段异常退出，本次跳过动画直接进静态标题页
+            - 已含 v0.20 启动/标题画面改造（还原官方启动流程）：
               · 启动先播放官方标题动画：APK 内 assets/PreinResource/Movie/m/Title/title_movie_02.usm（CRID/USM，35.7MB）
                 用官方流密钥 0x0000450D608C479F 解出 H.264（720×1600、24fps、33.37s、无音轨）→ 无损封装 assets/ui/title_movie.mp4
                 （原版「好几张图连续闪过去」实际是这一条 33 秒快切 PV，不是多张静态图轮播）
@@ -89,4 +94,4 @@ jobs:
             - 已含 v0.16：底栏顺序修正、地板贴图改绑官方 main000_000_base00、相机拉远 FOV 57°
             - 已含 v0.8：索引重排修复大厅错位、天空先画不写深度、跳过 mirror 占位材质、停用坏的 display_list 叠层
             - 固定签名（keystore/uma.jks）：可直接覆盖安装
-          files: uma-bridge-v0.20.apk
+          files: uma-bridge-v0.21.apk
