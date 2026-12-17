@@ -99,3 +99,23 @@
 - 新增 `odBg(ctx, name, tint)`：官方 PNG 底板/按钮/色板直接作为 View 背景（可官方色板染色），替换 `Scenario15View`、`OfficialHubView`、`OfficialViews` 中全部 `odRounded` / `GradientDrawable` 自绘圆角块（检查结果：三文件自绘调用 0 处）。
 - 具体替换：白色面板 → `common_utx_frm_info_bg_00_sl.png`；页签/页头 → `single_utx_frm_status_chara_00_sl.png`；小胶囊/阶段/等级/技能按钮/必成/HP → `common_utx_frm_btnstatus_00_sl.png` 染色；白色按钮 → `home_utx_btn_home_sub_02.png`；选中行/横幅 → `home_utx_btn_home_sub_03.png` / `common_utx_frm_ribbon_02_sl.png`；顶部 HUD → `home_utx_frm_timebase_00_sl.png`；紫色标题 → `common_utx_frm_colorplate_00_sl.png` 染紫；深色条 → `common_utx_frm_header_00_sl.png` 染深；支援卡稀有度/属性/好友徽章 → `common_utx_frm_btnstatus_00_sl.png` 染色 + 官方属性图标；选中标记 → 官方 `single_utx_ico_actionflow_check_00.png`（不再用自绘黄框）。
 - 编成选卡页底部状态条改官方白底深字样式（同官方「支援卡片一覧」截图），面板与脚注均使用官方底图。
+
+
+## v0.35（资源卷 041 官方训练 HUD 素材接入）
+
+- 从 `data/voljson/vol-041.json` 对应的 `041.tar`（`uianimation/flash/singlemode/*`）解包、解密、ETC2_RGBA8 解码并入库到 `assets/ui/official/`：
+  - `singlemode_base_training_01..05.png`：官方 5 个训练圆形按钮底（绿/蓝/橙/红/紫）
+  - `singlemode_training_on/off_00101/102/103/105/106.png`：官方训练 on/off 图标（靴/哑铃/扩音器/心形/笔记）
+  - `utx_ico_charastatus_l_00..04.png`：官方属性圆图标（速/耐/力/根/智）
+  - `utx_ico_motivation_l_00..04.png`：官方干劲徽章（絶不調〜絶好調）
+  - `utx_ico_trainingcut_status_00..04.png`：官方白色属性表头小图标
+  - `utx_txt_charastatus_l_00..02.png`、`utx_ico_performance_l_00..04.png`、`utx_ico_supportcharastatus_00..04.png` 等 statusicon 素材备用
+  - `chr_training_turn_bg_<id>.png`：136 张官方回合日历底板（按马娘 ID 取色，缺省 1001）
+  - `flash_header_turncounter.png`（終了）、`flash_trainingmenu_base.png`、`flash_training_statusbox.png`（数字/箭头）、`flash_btn_trainingmenu.png`
+- `Scenario15View.kt` v0.35：
+  - 顶部改为官方回合日历 `chr_training_turn_bg_<traineeId>` + 蓝色标题条（官方色板染色）+ 白色信息条（阶段/体力/SP/官方干劲徽章/Lv）
+  - 演目列表头改官方 `single_utx_frm_class_08_sl` 粉条，行底板用官方 `single_utx_frm_class_07_sl`（选中）/`single_utx_frm_class_03_sl`，行首用官方属性圆图标
+  - 属性栏改为青绿表头条（官方胶囊染色 + `utx_ico_trainingcut_status_0x` 白色图标 + 日文属性名）+ 官方白底数值格（当前值/上限）
+  - 训练按钮改用官方 `singlemode_base_training_0x` 圆底 + 官方 on/off 图标 + 官方胶囊标签
+  - 训练执行按钮内改用官方 `single_utx_txt_training_00.png` 文字图 + `実施する`
+  - 底栏四个指令按钮改用官方文字图 `single_utx_txt_rest/play/raceentry/skillget_00.png`

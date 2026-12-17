@@ -80,7 +80,7 @@ class Scenario15View(
 
     private fun dp(v: Float): Int = odCtx(context, v)
 
-    private data class FooterCmd(val asset: String, val label: String, val color: Int, val fn: () -> Unit)
+    private data class FooterCmd(val asset: String, val label: String, val color: Int, val fn: () -> Unit, val labelAsset: String? = null)
 
     private fun refresh() {
         selectedTrain = selectedTrain.coerceIn(0, 4)
@@ -94,34 +94,51 @@ class Scenario15View(
     }
 
     private fun buildTopBar() {
-        // 官方色板染成育成顶部蓝条 + 白色「トレーニング」页签（同 B 站实机顶部）
+        val top = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        // 官方单模式回合日历底板 chr_training_turn_bg_<马娘ID>（v0.35 提取自资源卷 041）
+        val cal = FrameLayout(context)
+        val calBmp = odOfficial(context, "chr_training_turn_bg_${traineeId}.png")
+            ?: odOfficial(context, "chr_training_turn_bg_1001.png")
+        cal.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            setImageBitmap(calBmp)
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val calText = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(11f), 0, 0)
+        }
+        calText.addView(odText(context, "ターン", 6.4f, Color.rgb(110, 112, 124), true).apply { gravity = Gravity.CENTER })
+        calText.addView(odText(context, engine.turn.toString(), 17f, Color.rgb(70, 74, 92), true).apply {
+            gravity = Gravity.CENTER; includeFontPadding = false
+        })
+        calText.addView(odText(context, "/${data.turns.size}", 6.8f, Color.rgb(110, 112, 124), true).apply { gravity = Gravity.CENTER })
+        cal.addView(calText, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        top.addView(cal, LinearLayout.LayoutParams(dp(58f), LinearLayout.LayoutParams.MATCH_PARENT))
+
+        val right = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        // 蓝色标题条（官方色板 common_utx_frm_colorplate_00_sl 染色）
         val bar = FrameLayout(context)
         bar.addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_XY
             setImageBitmap(odOfficial(context, "common_utx_frm_colorplate_00_sl.png"))
             colorFilter = PorterDuffColorFilter(Color.rgb(38, 94, 182), PorterDuff.Mode.SRC_IN)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val tab = TextView(context).apply {
-            text = "トレーニング"
-            textSize = 11.5f
-            setTextColor(Color.rgb(34, 76, 148))
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            background = odBg(context, "single_utx_frm_status_chara_00_sl.png")
-        }
-        bar.addView(tab, LayoutParams(dp(110f), dp(30f), Gravity.START or Gravity.CENTER_VERTICAL).apply {
-            leftMargin = dp(4f)
-        })
-        bar.addView(odText(context, "剧本15 · ${data.name}", 9.5f, Color.WHITE, true).apply {
+        val titleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), 0, dp(2f), 0)
+        }
+        titleRow.addView(odText(context, "トレーニング", 11.5f, Color.WHITE, true).apply { maxLines = 1 })
+        titleRow.addView(odText(context, "  ${data.name}", 8f, Color.rgb(226, 236, 252), true).apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setShadowLayer(1.5f, 0f, 1f, 0x88000000.toInt())
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
-            leftMargin = dp(122f); rightMargin = dp(112f)
-        })
-        bar.addView(odText(context, "必成 ${if (engine.forceSuccess) "ON" else "OFF"}", 8.5f, Color.WHITE, true).apply {
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        titleRow.addView(odText(context, "必成 ${if (engine.forceSuccess) "ON" else "OFF"}", 7.4f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            setPadding(dp(4f), dp(1f), dp(4f), dp(1f))
             maxLines = 1
             background = odBg(
                 context, "common_utx_frm_btnstatus_00_sl.png",
@@ -129,64 +146,68 @@ class Scenario15View(
             )
             isClickable = true
             setOnClickListener { engine.toggleForceSuccess(); refresh() }
-        }, LayoutParams(dp(58f), dp(26f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(38f)
         })
-        bar.addView(ImageView(context).apply {
+        titleRow.addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageBitmap(odOfficial(context, "home_utx_ico_history_back_00.png"))
-            setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
             isClickable = true
             setOnClickListener { onExit() }
-        }, LayoutParams(dp(34f), dp(34f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(2f)
+        }, LinearLayout.LayoutParams(dp(28f), dp(28f)).apply { leftMargin = dp(2f) })
+        bar.addView(titleRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        right.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(31f)).apply {
+            topMargin = dp(1f)
         })
-        main.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40f)))
 
-        // 第二行：日期 / 阶段 / 体力条 / SP 干劲（官方白底细条）
-        val info = engine.turnInfo()
+        // 第二行：阶段 / 体力条 / SP / 官方干劲徽章（utx_ico_motivation_l_00..04）
         val sub = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7f), 0, dp(7f), 0)
+            setPadding(dp(4f), 0, dp(3f), 0)
             background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
-        sub.addView(odText(context, "T${engine.turn}/78 第${info.year}年${info.month}月${if (info.half == 1) "前半" else "後半"}", 8.6f, Color.rgb(54, 66, 92), true).apply {
-            maxLines = 1
-        })
         val phaseColor = when {
             engine.isCampTurn() -> Color.rgb(214, 112, 34)
             engine.isUraTurn() -> Color.rgb(214, 62, 108)
             engine.isCheckPointTurn() -> Color.rgb(42, 138, 202)
             else -> Color.rgb(54, 142, 74)
         }
-        sub.addView(odText(context, engine.phaseLabel(), 7.8f, Color.WHITE, true).apply {
+        sub.addView(odText(context, engine.phaseLabel(), 6.8f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(5f), dp(1f), dp(5f), dp(1f))
+            setPadding(dp(4f), dp(1.5f), dp(4f), dp(1.5f))
             background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", phaseColor)
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(4f)
+            maxLines = 1
         })
         sub.addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageBitmap(odOfficial(context, "single2_utx_ico_single_hp_gauge_arrow_limit_00.png"))
-        }, LinearLayout.LayoutParams(dp(13f), dp(12f)).apply { leftMargin = dp(5f) })
+        }, LinearLayout.LayoutParams(dp(11f), dp(10f)).apply { leftMargin = dp(3f) })
         val track = FrameLayout(context).apply {
             background = odBg(context, "common_utx_frm_list_base_05_sl.png", Color.rgb(218, 226, 238))
         }
         val ratio = (engine.hp.toFloat() / engine.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
         track.addView(View(context).apply {
             background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", if (engine.hp < 30) Color.rgb(238, 96, 96) else Color.rgb(92, 194, 124))
-        }, LayoutParams((dp(54f) * ratio).toInt().coerceAtLeast(0), dp(7f), Gravity.START or Gravity.CENTER_VERTICAL))
-        sub.addView(track, LinearLayout.LayoutParams(dp(54f), dp(10f)).apply { leftMargin = dp(3f) })
-        sub.addView(odText(context, " ${engine.hp}/${engine.maxHp}", 8.4f, if (engine.hp < 30) Color.rgb(214, 58, 58) else Color.rgb(44, 116, 78), true))
+        }, LayoutParams((dp(40f) * ratio).toInt().coerceAtLeast(0), dp(6f), Gravity.START or Gravity.CENTER_VERTICAL))
+        sub.addView(track, LinearLayout.LayoutParams(dp(40f), dp(9f)).apply { leftMargin = dp(2f) })
+        sub.addView(odText(context, " ${engine.hp}/${engine.maxHp}", 7f, if (engine.hp < 30) Color.rgb(214, 58, 58) else Color.rgb(44, 116, 78), true).apply { maxLines = 1 })
+        sub.addView(odText(context, "SP${engine.skillPt}", 7.2f, Color.rgb(64, 94, 150), true).apply { maxLines = 1; setPadding(dp(3f), 0, 0, 0) })
         sub.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        sub.addView(odText(context, "SP ${engine.skillPt} · ${engine.motivationName()} · Lv${engine.trainingLevel()}(+${engine.trainLevelBonus}) · 粉絲 ${engine.fans}", 8.2f, Color.rgb(72, 80, 100), true).apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        val moodIdx = (engine.motivation - 1).coerceIn(0, 4)
+        sub.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, String.format(Locale.US, "utx_ico_motivation_l_%02d.png", moodIdx)))
+        }, LinearLayout.LayoutParams(dp(32f), dp(16f)))
+        sub.addView(odText(context, "Lv${engine.trainingLevel()}", 7.2f, Color.rgb(72, 80, 100), true).apply {
+            maxLines = 1; setPadding(dp(2f), 0, 0, 0)
         })
-        main.addView(sub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(26f)).apply {
+        right.addView(sub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32f)).apply {
             topMargin = dp(2f)
         })
+        top.addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            leftMargin = dp(3f)
+        })
+        main.addView(top, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(67f)))
     }
 
     private fun buildStage() {
@@ -208,9 +229,11 @@ class Scenario15View(
             setPadding(dp(5f), dp(4f), dp(5f), dp(4f))
             background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
-        left.addView(odText(context, "演目", 9.2f, Color.rgb(66, 74, 96), true).apply {
-            setPadding(dp(3f), 0, 0, dp(2f))
-        })
+        left.addView(odText(context, "演目", 8.8f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = odBg(context, "single_utx_frm_class_08_sl.png")
+            setPadding(dp(3f), dp(1f), dp(3f), dp(1f))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(19f)).apply { bottomMargin = dp(1f) })
         for (i in 0 until 5) {
             val act = engine.acts[i]
             val def = data.acts[i]
@@ -218,12 +241,16 @@ class Scenario15View(
             val item = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4f), dp(2f), dp(4f), dp(2f))
-                background = if (sel) odBg(context, "home_utx_btn_home_sub_03.png") else null
+                background = odBg(context, if (sel) "single_utx_frm_class_07_sl.png" else "single_utx_frm_class_03_sl.png")
                 isClickable = true
                 setOnClickListener { selectedTrain = i; refresh() }
             }
             val title = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            title.addView(odText(context, "#${i + 1} ${def.name.take(7)}", 8.4f, Color.rgb(52, 58, 78), true).apply {
+            title.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, String.format(Locale.US, "utx_ico_charastatus_l_%02d.png", i)))
+            }, LinearLayout.LayoutParams(dp(14f), dp(14f)).apply { rightMargin = dp(2f) })
+            title.addView(odText(context, def.name.take(7), 8.2f, if (sel) Color.rgb(30, 52, 108) else Color.rgb(52, 58, 78), true).apply {
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             title.addView(odText(context, "Lv${act.level}", 7.6f, Color.WHITE, true).apply {
@@ -275,27 +302,49 @@ class Scenario15View(
     }
 
     private fun buildStatStrip() {
-        val strip = LinearLayout(context).apply {
+        val panel = FrameLayout(context).apply {
+            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
+            setPadding(dp(4f), dp(3f), dp(4f), dp(3f))
+        }
+        val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), 0, dp(4f), 0)
-            background = odBg(context, "common_utx_frm_info_bg_00_sl.png")
         }
+        val names = arrayOf("スピード", "スタミナ", "パワー", "根性", "賢さ")
         for (i in 0 until 5) {
-            val cell = LinearLayout(context).apply {
+            val cell = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            // 官方白色小图标 utx_ico_trainingcut_status_00..04（卷 041）；青绿表头条同实机训练画面
+            val head = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", Color.rgb(38, 164, 158))
             }
-            cell.addView(ImageView(context).apply {
+            head.addView(ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(odOfficial(context, "common_utx_ico_charastatus_0${i}.png"))
-            }, LinearLayout.LayoutParams(dp(15f), dp(15f)))
-            cell.addView(odText(context, engine.stats[i].toString(), 11.5f, statColors[i], true).apply {
-                setPadding(dp(3f), 0, 0, 0)
+                setImageBitmap(odOfficial(context, String.format(Locale.US, "utx_ico_trainingcut_status_%02d.png", i)))
+            }, LinearLayout.LayoutParams(dp(9f), dp(9f)).apply { rightMargin = dp(1.5f) })
+            head.addView(odText(context, names[i], 6.7f, Color.WHITE, true).apply { maxLines = 1; includeFontPadding = false })
+            cell.addView(head, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(15f)))
+            val valRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                background = odBg(context, "common_utx_frm_page_00_sl.png")
+            }
+            valRow.addView(odText(context, engine.stats[i].toString(), 11.5f, statColors[i], true).apply {
+                maxLines = 1; includeFontPadding = false
             })
-            strip.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            valRow.addView(odText(context, "/${data.statsCap[i]}", 6.2f, Color.rgb(126, 132, 150), true).apply {
+                maxLines = 1; includeFontPadding = false; setPadding(dp(1f), dp(3f), 0, 0)
+            })
+            cell.addView(valRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                topMargin = dp(1f)
+            })
+            row.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                leftMargin = dp(1f); rightMargin = dp(1f)
+            })
         }
-        main.addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34f)).apply {
+        panel.addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        main.addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44f)).apply {
             topMargin = dp(2f)
         })
     }
@@ -305,41 +354,47 @@ class Scenario15View(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        // 资源卷 041：官方 5 个训练圆形底 singlemode_base_training_01..05 + 官方 on/off 图标 001xx
+        val iconIds = intArrayOf(101, 105, 102, 103, 106)
         for (i in 0 until 5) {
             val act = engine.acts[i]
             val def = data.acts[i]
             val sel = i == selectedTrain
-            val btn = FrameLayout(context).apply {
+            val btn = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = true
                 setOnClickListener { selectedTrain = i; refresh() }
             }
-            if (sel) btn.addView(ImageView(context).apply {
+            val circle = FrameLayout(context).apply { alpha = if (sel) 1f else 0.86f }
+            circle.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(odOfficial(context, String.format(Locale.US, "singlemode_base_training_%02d.png", i + 1)))
+            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            circle.addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(odOfficial(context, String.format(Locale.US, "singlemode_training_%s_001%02d.png", if (sel) "on" else "off", iconIds[i])))
+            }, FrameLayout.LayoutParams(dp(33f), dp(33f), Gravity.CENTER))
+            if (sel) circle.addView(ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageBitmap(odOfficial(context, "single_utx_ico_actionflow_check_00.png"))
-            }, LayoutParams(dp(15f), dp(15f), Gravity.END or Gravity.TOP).apply {
-                rightMargin = dp(4f); topMargin = dp(3f)
+            }, FrameLayout.LayoutParams(dp(13f), dp(13f), Gravity.END or Gravity.TOP).apply {
+                rightMargin = dp(1f); topMargin = dp(1f)
             })
-            btn.addView(ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_XY
-                setImageBitmap(odOfficial(context, "common_utx_btn_circle_m_00_sl.png"))
-                colorFilter = PorterDuffColorFilter(statTints[i], PorterDuff.Mode.MULTIPLY)
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            btn.addView(ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(odOfficial(context, "common_utx_ico_charastatus_0${i}.png"))
-            }, LayoutParams(dp(22f), dp(22f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(3f) })
-            btn.addView(odText(context, "${def.trainName} Lv${act.level}", 8.4f, Color.WHITE, true).apply {
+            btn.addView(circle, LinearLayout.LayoutParams(dp(44f), dp(44f)))
+            btn.addView(odText(context, "${def.trainName} Lv${act.level}", 6.9f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 includeFontPadding = false
-                setShadowLayer(1.5f, 0f, 1f, 0xAA000000.toInt())
-            }, LayoutParams(LayoutParams.MATCH_PARENT, dp(16f), Gravity.BOTTOM).apply { bottomMargin = dp(3f) })
-            row.addView(btn, LinearLayout.LayoutParams(0, dp(56f), 1f).apply {
-                leftMargin = dp(2f); rightMargin = dp(2f)
+                setPadding(dp(3f), dp(1f), dp(3f), dp(1f))
+                background = odBg(context, "common_utx_frm_btnstatus_00_sl.png", if (sel) statColors[i] else statTints[i])
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(1f)
             })
+            row.addView(btn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        main.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58f)).apply {
-            topMargin = dp(2f)
+        main.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62f)).apply {
+            topMargin = dp(1f)
         })
     }
 
@@ -387,14 +442,15 @@ class Scenario15View(
             setImageBitmap(odOfficial(context, "single_utx_btn_training_main_00.png"))
             if (p.keiko) colorFilter = PorterDuffColorFilter(Color.rgb(236, 112, 170), PorterDuff.Mode.MULTIPLY)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val goText = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        goText.addView(odText(context, "▶ トレーニング", 10.5f, Color.rgb(34, 62, 118), true).apply {
+        // 官方按钮图 single_utx_btn_training_main_00 + 官方文字图 single_utx_txt_training_00
+        go.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(odOfficial(context, "single_utx_txt_training_00.png"))
+        }, LayoutParams(dp(104f), dp(26f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(3f) })
+        go.addView(odText(context, "実施する", 7.2f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false
-        })
-        goText.addView(odText(context, "実施する", 7.4f, Color.rgb(64, 86, 124), true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false
-        })
-        go.addView(goText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            setShadowLayer(1.2f, 0f, 1f, 0x66000000)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, dp(18f), Gravity.BOTTOM).apply { bottomMargin = dp(4f) })
         panel.addView(go, LinearLayout.LayoutParams(dp(126f), dp(54f)).apply { leftMargin = dp(4f) })
         main.addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64f)).apply {
             topMargin = dp(2f)
@@ -406,13 +462,14 @@ class Scenario15View(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        // 底部指令按钮均使用官方 single_utx_btn_* + 官方文字图 single_utx_txt_*（卷 016 single 图集）
         val items = listOf(
-            FooterCmd("single_utx_btn_rest_main_00.png", "休息", Color.rgb(52, 62, 84)) { engine.rest(); refresh() },
-            FooterCmd("single_utx_btn_play_main_00.png", "外出", Color.rgb(52, 62, 84)) { engine.outing(); refresh() },
-            FooterCmd("single_utx_btn_raceentry_main_00.png", "目標比賽", Color.rgb(52, 62, 84)) { engine.race(); refresh() },
-            FooterCmd("single_utx_btn_skillget_main_00.png", "スキル", Color.rgb(52, 62, 84)) { openSkillOverlay() },
-            FooterCmd("common_utx_btn_square_00_sl.png", "ログ", Color.rgb(52, 62, 84)) { openLogOverlay() },
-            FooterCmd("single_utx_btn_next_main_00.png", "戻る", Color.WHITE) { onExit() },
+            FooterCmd("single_utx_btn_rest_main_00.png", "休息", Color.rgb(52, 62, 84), { engine.rest(); refresh() }, "single_utx_txt_rest_00.png"),
+            FooterCmd("single_utx_btn_play_main_00.png", "外出", Color.rgb(52, 62, 84), { engine.outing(); refresh() }, "single_utx_txt_play_00.png"),
+            FooterCmd("single_utx_btn_raceentry_main_00.png", "目標比賽", Color.rgb(52, 62, 84), { engine.race(); refresh() }, "single_utx_txt_raceentry_00.png"),
+            FooterCmd("single_utx_btn_skillget_main_00.png", "スキル", Color.rgb(52, 62, 84), { openSkillOverlay() }, "single_utx_txt_skillget_00.png"),
+            FooterCmd("common_utx_btn_square_00_sl.png", "ログ", Color.rgb(52, 62, 84), { openLogOverlay() }),
+            FooterCmd("single_utx_btn_next_main_00.png", "戻る", Color.WHITE, { onExit() }),
         )
         for ((idx, cmd) in items.withIndex()) {
             val btn = FrameLayout(context).apply {
@@ -423,12 +480,21 @@ class Scenario15View(
                 scaleType = ImageView.ScaleType.FIT_XY
                 setImageBitmap(odOfficial(context, cmd.asset))
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            btn.addView(odText(context, cmd.label, 9f, cmd.color, true).apply {
-                gravity = Gravity.CENTER
-                maxLines = 1
-                includeFontPadding = false
-                setShadowLayer(1.5f, 0f, 1f, if (idx == 5) 0x88000000.toInt() else 0x55FFFFFF.toInt())
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            if (cmd.labelAsset != null) {
+                btn.addView(ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageBitmap(odOfficial(context, cmd.labelAsset))
+                }, LayoutParams(LayoutParams.MATCH_PARENT, dp(19f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                    topMargin = dp(3f); leftMargin = dp(7f); rightMargin = dp(7f)
+                })
+            } else {
+                btn.addView(odText(context, cmd.label, 9f, cmd.color, true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    includeFontPadding = false
+                    setShadowLayer(1.5f, 0f, 1f, if (idx == 5) 0x88000000.toInt() else 0x55FFFFFF.toInt())
+                }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
             row.addView(btn, LinearLayout.LayoutParams(0, dp(40f), 1f).apply {
                 leftMargin = dp(1f); rightMargin = dp(1f)
             })
