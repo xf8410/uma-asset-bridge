@@ -38,7 +38,7 @@ fun odp(view: View, v: Float): Int =
 fun odCtx(ctx: Context, v: Float): Int =
     (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
-private fun odInsets(view: View) {
+fun odInsets(view: View) {
     view.setOnApplyWindowInsetsListener { v, ins ->
         val top: Int
         val bottom: Int

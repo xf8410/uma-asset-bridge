@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /**
  * 台服「編組強化」官方页面还原（v0.29）。
  * 背景 bg_classroom.jpg、白瓷片/标题/图标/素材全部取自官方 CDN 资源卷 016 的 home / single atlas，
- * 支援卡用 572 张官方完整卡面（catalog/support_card/*.webp），不使用自绘插画或 AI 生成图。
+ * 支援卡用 572 张官方完整卡面（catalog/support_card 目录下的 .webp），不使用自绘插画或 AI 生成图。
  */
 class OfficialHubView(
     context: Context,

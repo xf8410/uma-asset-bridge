@@ -531,7 +531,7 @@ class Scenario15Engine(
         val akikawaSelf = akikawaCard?.eff?.uniqueParam?.getOrElse(1) { 0 } ?: 0
         for (c in part) {
             val baseGain = when (c.eff.kind) { 2 -> 4; 3 -> 5; else -> 7 }
-            val extra = bondFlat + (if (akikawaCard != null && c.id == akikawaCard.id) akikawaSelf else 0)
+            val extra = bondFlat + (if (akikawaCard != null && c.eff.id == akikawaCard.eff.id) akikawaSelf else 0)
             c.bond = min(100, c.bond + baseGain + extra)
             if (p.keiko) c.friendTrainCount = min(99, c.friendTrainCount + 1)
         }
