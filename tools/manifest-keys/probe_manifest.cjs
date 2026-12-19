@@ -6,12 +6,14 @@ function get(url){return new Promise(res=>{const req=https.get(url,{headers:{'Us
 (async()=>{
   const rootHash='ZQFWDCIVBSFX3CQRW6QLC2SY7BCYN6N5';
   const rootRaw=await get(`${BASE}/${rootHash.slice(0,2)}/${rootHash}`);
-  const rootBlk=L.decodeFrame(rootRaw).data;
+  let rootBlk; try{rootBlk=M.extractBlock(rootRaw).data}catch(e){rootBlk=L.decodeFrame(rootRaw).data}
+  console.log('root', rootRaw.length, rootRaw.subarray(0,8).toString('hex'), 'blk', rootBlk.length);
   const platRows=M.parseSimple(rootBlk);
   console.log('platforms', platRows.map(r=>r.name).join(','));
   const android=platRows.find(r=>r.name==='Android');
   const platRaw=await get(`${BASE}/${android.hash.slice(0,2)}/${android.hash}`);
-  const platDec=L.decodeFrame(platRaw);
+  let platDec; try{platDec=M.extractBlock(platRaw).data}catch(e){platDec=L.decodeFrame(platRaw).data}
+  console.log('plat', platRaw.length, platRaw.subarray(0,8).toString('hex'), 'dec', platDec.length);
   const cats=M.parseSimple(platDec.data);
   console.log('categories', cats.length);
   for(const c of cats) console.log('CAT', c.name, c.hash, c.size);
