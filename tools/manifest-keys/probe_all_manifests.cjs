@@ -24,7 +24,7 @@ function get(url){return new Promise(res=>{const req=https.get(url,{headers:{'Us
     const fmt = rf.length ? 'full' : (rs.length ? 'simple' : 'none');
     console.log('CATROWS', JSON.stringify({cat:c.name, raw:raw.length, dec:dec.length, fmt, n:rows.length}));
     if(rows.length===0){ zero.push({cat:c.name,raw:raw.length,dec:dec.length,note:blk.note,hex:dec.subarray(0,200).toString('hex'),asc:JSON.stringify(dec.subarray(0,200).toString('latin1'))}); console.log('ZERO', JSON.stringify(zero[zero.length-1])); }
-    for(const r of rows){ out[r.hash]={name:r.name,key:String(r.key),size:r.size,category:c.name}; total++; }
+    for(const r of rows){ out[r.hash]={name:r.name,key:String(r.key),size:r.size,category:c.name,deps:r.deps,group:r.group,cs:String(r.cs)}; total++; }
   }
   fs.mkdirSync('/tmp/mprobe',{recursive:true});
   fs.writeFileSync('/tmp/mprobe/all_manifest_rows.json', JSON.stringify(out));
