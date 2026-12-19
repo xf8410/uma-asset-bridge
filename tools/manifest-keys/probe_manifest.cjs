@@ -14,7 +14,7 @@ function get(url){return new Promise(res=>{const req=https.get(url,{headers:{'Us
   const platRaw=await get(`${BASE}/${android.hash.slice(0,2)}/${android.hash}`);
   let platDec; try{platDec=M.extractBlock(platRaw).data}catch(e){platDec=L.decodeFrame(platRaw).data}
   console.log('plat', platRaw.length, platRaw.subarray(0,8).toString('hex'), 'dec', platDec.length);
-  const cats=M.parseSimple(platDec.data);
+  const cats=M.parseSimple(platDec);
   console.log('categories', cats.length);
   for(const c of cats) console.log('CAT', c.name, c.hash, c.size);
   for(const nm of ['shader','font','master']){
